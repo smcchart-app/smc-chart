@@ -21,11 +21,13 @@
     p.el.classList.toggle('dead', dead);
     let b = p.el.querySelector('.deadbadge');
     if (dead) {
+      const msg = p.errMsg || 'البيانات غير متاحة هنا';
+      const html = '<i><b>الرمز غير متاح</b><u>' + msg + '</u><s>جرّب رمز تاني أو فريم تاني</s></i>';
       if (!b) {
         b = document.createElement('div'); b.className = 'deadbadge';
-        b.innerHTML = '<i><b>الرمز غير متاح</b><u>' + (p.errMsg || 'البيانات غير متاحة هنا') + '</u><s>جرّب رمز تاني أو فريم تاني</s></i>';
         p.wrap.appendChild(b);
       }
+      if (b.innerHTML !== html) b.innerHTML = html;
       b.hidden = false; b.style.display = 'flex';
     } else if (b) { b.hidden = true; b.style.display = 'none'; }
   }
