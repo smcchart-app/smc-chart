@@ -186,7 +186,7 @@ class Pane {
       this.dead = false; this.errMsg = null; S.last[symKey(this.sym)] = p; this.startLive();
     } catch (e) {
       this.dead = true; this.raw = []; this.data = []; this.errMsg = 'تعذر تحميل ' + this.sym.s + ' — البيانات غير متاحة هنا';
-      try { this.series.setData([]); this.refreshInd(); this.runSMC(); } catch (_) {}
+      try { this.series.setData([]); this.refreshInd(); this.runSMC(); this.setPriceType && this.setPriceType(this.ctype || S.ctype); } catch (_) {}
       this.head(false, 'تعذر تحميل ' + this.sym.s + ' — البيانات غير متاحة هنا');
       toast('تعذر تحميل ' + this.sym.s); this.sig = null; return;
     }

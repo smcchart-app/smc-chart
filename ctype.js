@@ -3,7 +3,8 @@
    ملاحظة: الأنواع الاصطناعية أوقاتها تقريبية (متتابعة متزايدة) والرينكو/الرينج بيتحدثوا لحظيًا من آخر سعر. */
 (function () {
   S.ctype = store.get('ctype', 'candle');
-  const TYPES = { candle: 'شموع', renko: 'رينكو', range: 'رينج', pnf: 'P&F' };
+  const TYPES = { candle: 'شموع', ha: 'هايكن آشي', line: 'خط', area: 'مساحة', renko: 'رينكو', range: 'رينج', pnf: 'P&F' };
+  const LINELIKE = { line: 1, area: 1 };
 
   function renko(cs, size) {
     const out = []; if (!cs.length || !(size > 0)) return out;
@@ -51,9 +52,22 @@
     return out;
   }
 
+  function heikin(cs) {
+    const out = []; let prev = null;
+    for (const c of cs) {
+      const close = (c.open + c.high + c.low + c.close) / 4;
+      const open = prev ? (prev.open + prev.close) / 2 : (c.open + c.close) / 2;
+      const bar = { time: c.time, open, high: Math.max(c.high, open, close), low: Math.min(c.low, open, close), close, volume: c.volume || 0 };
+      out.push(bar); prev = bar;
+    }
+    return out;
+  }
+
   Pane.prototype.applyCtype = function (cs) {
     const t = this.ctype || S.ctype || 'candle';
     if (t === 'candle' || !cs || !cs.length) return cs;
+    if (t === 'ha') { try { return heikin(cs); } catch (e) { return cs; } }
+    if (LINELIKE[t]) return cs;
     const A = SMC.atr(cs), a = A[A.length - 1];
     if (!(a > 0)) return cs;
     try {
@@ -62,6 +76,30 @@
       if (t === 'pnf') return pnf(cs, a / 2, 3);
     } catch (e) {}
     return cs;
+  };
+
+  /* ---- خط / مساحة: سيريس تاني فوق الشموع المخفية (الشموع تفضل موجودة عشان المؤشرات والرسم والسكيل) ---- */
+  Pane.prototype.setPriceType = function (t) {
+    const want = LINELIKE[t] ? t : 'candle';
+    if (this._pt !== want) {
+      if (this._ptS) { try { this.chart.removeSeries(this._ptS); } catch (e) {} this._ptS = null; }
+      this._pt = want;
+      if (want === 'candle') this.series.applyOptions({ visible: true });
+      else {
+        this.series.applyOptions({ visible: false });
+        this._ptS = want === 'area'
+          ? this.chart.addAreaSeries({ lineColor: '#2962ff', topColor: 'rgba(41,98,255,.28)', bottomColor: 'rgba(41,98,255,.02)', lineWidth: 2, priceLineVisible: true, lastValueVisible: true })
+          : this.chart.addLineSeries({ color: '#2962ff', lineWidth: 2, priceLineVisible: true, lastValueVisible: true });
+      }
+    }
+    if (this._ptS) this._ptS.setData((this.data || []).map((d) => ({ time: d.time, value: d.close })));
+  };
+  const _ra = Pane.prototype.refreshAll;
+  Pane.prototype.refreshAll = function () { _ra.call(this); try { this.setPriceType(this.ctype || S.ctype); } catch (e) {} };
+  const _tk = Pane.prototype.tick;
+  Pane.prototype.tick = function (c) {
+    _tk.call(this, c);
+    try { const l = this.data && this.data[this.data.length - 1]; if (this._ptS && l) this._ptS.update({ time: l.time, value: l.close }); } catch (e) {}
   };
 
   /* زرار نوع الشارت بجانب زرار الفريم */
