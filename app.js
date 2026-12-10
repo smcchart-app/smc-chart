@@ -184,7 +184,12 @@ class Pane {
       this.chart.timeScale().applyOptions({ rightOffset: 8 });
       const n = this.data.length; const fix = () => this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 120), to: n + 8 }); fix(); setTimeout(fix, 250);
       this.dead = false; S.last[symKey(this.sym)] = p; this.startLive();
-    } catch (e) { this.dead = true; this.head(false, 'تعذر تحميل ' + this.sym.s + ': ' + (e.message || e)); toast('تعذر تحميل ' + this.sym.s); }
+    } catch (e) {
+      this.dead = true; this.raw = []; this.data = [];
+      try { this.series.setData([]); this.refreshInd(); this.runSMC(); } catch (_) {}
+      this.head(false, 'تعذر تحميل ' + this.sym.s + ' — البيانات غير متاحة هنا');
+      toast('تعذر تحميل ' + this.sym.s); this.sig = null; return;
+    }
     this.head(false); this.sig = null;
   }
   async loadOlder() {
@@ -266,6 +271,7 @@ class Pane {
     return `<span class="${cl}">O ${fmtP(c.open)}</span><span class="${cl}">H ${fmtP(c.high)}</span><span class="${cl}">L ${fmtP(c.low)}</span><span class="${cl}">C ${fmtP(c.close)} (${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%)</span>`;
   }
   legend(p) {
+    if (this.dead) return;
     if (!p || !p.time || !p.seriesData) return this.head(false);
     const c = p.seriesData.get(this.series); if (!c) return;
     const i = this.data.findIndex((x) => x.time === p.time);
