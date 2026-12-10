@@ -183,9 +183,9 @@ class Pane {
       this.refreshAll();
       this.chart.timeScale().applyOptions({ rightOffset: 8 });
       const n = this.data.length; const fix = () => this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 120), to: n + 8 }); fix(); setTimeout(fix, 250);
-      this.dead = false; S.last[symKey(this.sym)] = p; this.startLive();
+      this.dead = false; this.errMsg = null; S.last[symKey(this.sym)] = p; this.startLive();
     } catch (e) {
-      this.dead = true; this.raw = []; this.data = [];
+      this.dead = true; this.raw = []; this.data = []; this.errMsg = 'تعذر تحميل ' + this.sym.s + ' — البيانات غير متاحة هنا';
       try { this.series.setData([]); this.refreshInd(); this.runSMC(); } catch (_) {}
       this.head(false, 'تعذر تحميل ' + this.sym.s + ' — البيانات غير متاحة هنا');
       toast('تعذر تحميل ' + this.sym.s); this.sig = null; return;
@@ -261,6 +261,7 @@ class Pane {
     setTimeout(() => this.syncSubs(this.chart.timeScale().getVisibleLogicalRange()), 60);
   }
   head(loading, err) {
+    if (!loading && !err && this.dead && this.errMsg) err = this.errMsg;
     const h = $('.phead', this.el), d = this.data, l = d[d.length - 1];
     $('.ps', h).textContent = this.sym.s + (this.name ? ' · ' + this.name.slice(0, 22) : '');
     $('.pt', h).textContent = this.tf.toUpperCase() + (this.sym.k === 's' ? ' · متأخر' : ' · مباشر');
