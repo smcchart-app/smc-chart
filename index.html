@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#131722">
+<title>SMC Chart</title>
+<!-- TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/ -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <button id="btnSym" class="tb sym" title="بحث عن رمز">🔍 <span id="symLabel">BTCUSDT</span></button>
+    <div id="tfs" class="grp"></div>
+    <button id="btnInd" class="tb">ƒx مؤشرات</button>
+    <button id="btnSMC" class="tb on">SMC</button>
+    <button id="btnReplay" class="tb">⏪ إعادة تشغيل</button>
+    <div class="grp" id="layouts">
+      <button class="tb" data-l="1" title="شارت واحد">▣</button>
+      <button class="tb" data-l="2" title="شارتين">◫</button>
+      <button class="tb" data-l="4" title="4 شارتات">▦</button>
+    </div>
+    <span class="sp"></span>
+    <span id="htf" class="htf" title="اتجاه الفريم الأعلى حسب قواعد SMC"></span>
+    <button id="btnPanel" class="tb">☰</button>
+  </header>
+  <div id="replayBar" hidden>
+    <span id="replayMsg">اضغط على الشمعة اللي عايز تبدأ منها</span>
+    <button id="rpPlay" class="tb">▶</button>
+    <button id="rpStep" class="tb">⏭ شمعة</button>
+    <select id="rpSpeed"><option value="1000">بطيء</option><option value="400" selected>عادي</option><option value="120">سريع</option><option value="40">أسرع</option></select>
+    <button id="rpExit" class="tb">خروج</button>
+  </div>
+  <div id="main">
+    <div id="hint" hidden></div>
+    <nav id="tools"></nav>
+    <section id="panes"></section>
+    <aside id="side">
+      <div class="tabs"><button data-t="watch" class="on">المراقبة</button><button data-t="paper">تجريبي</button><button data-t="alerts">تنبيهات</button></div>
+      <div id="tab-watch" class="tabc"></div>
+      <div id="tab-paper" class="tabc" hidden></div>
+      <div id="tab-alerts" class="tabc" hidden></div>
+      <div style="padding:8px 10px;font-size:11px;color:var(--mut);border-top:1px solid var(--line);margin-top:auto">الرسم البياني: <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">TradingView Lightweight Charts™</a> © TradingView, Inc. (رخصة Apache 2.0)</div>
+    </aside>
+  </div>
+  <footer id="foot" dir="rtl">أداة دراسة وتحليل فقط، مش نصيحة شراء أو بيع. بيانات الكريبتو: Binance (عامة). بيانات الأسهم: Yahoo (غير رسمية، متأخرة). الرسم: <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">TradingView Lightweight Charts™</a> (Apache 2.0).</footer>
+</div>
+<div id="modal" hidden><div class="box" id="modalBox"></div></div>
+<div id="toast"></div>
+<script src="lightweight-charts.js"></script>
+<script src="smc.js"></script>
+<script src="lib.js"></script>
+<script src="app.js"></script>
+<script src="ind2.js"></script>
+<script src="ind2ui.js"></script>
+<script src="tester.js"></script>
+<script src="master.js"></script>
+<script src="sltp.js"></script>
+<script src="pattern.js"></script>
+<script src="avwap.js"></script>
+<script src="fav.js"></script>
+<script src="sync.js"></script>
+<script src="tuck.js"></script>
+<script src="menu.js"></script>
+<script src="theme.js"></script>
+<script src="ctype.js"></script><script src="watch.js"></script><script src="axes.js"></script><script src="unhalt.js"></script><script src="aichat.js"></script><script src="hl.js"></script><script src="dbar.js"></script><script src="scan.js"></script><script src="scanhl.js"></script><script src="wfilter.js"></script><script src="cdown.js"></script><script src="upd.js"></script>
+</body>
+</html>
