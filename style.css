@@ -252,3 +252,12 @@ body.light #ctMenu button.on{background:#f0f3fa;color:#000}
 .market-status .ms-retry{background:transparent;border:1px solid var(--line);border-radius:6px;padding:2px 8px;cursor:pointer;color:var(--tx);font-size:11px}
 .market-status .ms-retry:hover{background:var(--bg)}
 @media (max-width:560px){.market-status .ms-disclaimer{display:none}}
+
+/* v74 — الرمز في الشريط + أهداف لمس أكبر */
+.market-status .ms-sym{color:var(--tx);font-weight:700;letter-spacing:.2px}
+@media (pointer:coarse){
+  .market-status{padding:6px 10px;font-size:12px}
+  .market-status .ms-retry{padding:6px 12px;font-size:12px}
+  #side .collapse,#side .handle,#sideToggle{min-width:22px}
+  .chips button,.chip{min-height:30px;padding-top:4px;padding-bottom:4px}
+}
