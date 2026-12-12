@@ -1,5 +1,5 @@
-/* v73 — شريط حالة السوق: مصدر السعر، عمر آخر تحديث، والحالات (مباشر/متأخر/قديم/بدون اتصال/خطأ).
-   موديول مستقل بيشتغل حوالين Pane بالـmonkey-patch، من غير أي تغيير في smc.js أو «استراتيجيتي». */
+/* v74 — شريط حالة السوق: الرمز، مصدر السعر، عمر آخر تحديث، والحالات (مباشر/متأخر/قديم/بدون اتصال/خطأ).
+   موديول مستقل بيشتغل حوالين Pane بالـmonkey-patch + مراجعة دورية لحالة الشارتات، من غير أي تغيير في smc.js أو «استراتيجيتي». */
 (function () {
   'use strict';
   var META = Object.create(null);
@@ -40,8 +40,22 @@
     for (var p in patch) if (Object.prototype.hasOwnProperty.call(patch, p)) m[p] = patch[p];
   }
 
-  function activePane() {
-    try { return (typeof S !== 'undefined' && S.act) ? S.act : null; } catch (e) { return null; }
+  function panes() { try { return (typeof S !== 'undefined' && S.panes) ? S.panes : []; } catch (e) { return []; } }
+  function activePane() { try { return (typeof S !== 'undefined' && S.act) ? S.act : null; } catch (e) { return null; } }
+
+  /* v74: مراجعة دورية — بتغطي التحميل اللي بيحصل قبل ما الموديول يتركّب (أول فتحة)،
+     وفشل تحديث الأسهم، وفشل التحميل الأصلي، من غير ما تحتاج أي تعديل في app.js */
+  function reconcile() {
+    var now = Date.now();
+    panes().forEach(function (p) {
+      if (!p || !p.sym) return;
+      var k = keyOf(p.sym), m = META[k] || {};
+      var hasData = !!(p.data && p.data.length);
+      if (p.dead) { if (m.state !== 'error') setMeta(k, { state: 'error', source: sourceOf(p.sym) }); return; }
+      if (p.pollFail && (!m.updatedAt || now - p.pollFail < 180000)) { if (m.state !== 'error') setMeta(k, { state: 'error' }); return; }
+      if (!m.updatedAt && hasData) setMeta(k, { state: 'ok', updatedAt: now, source: sourceOf(p.sym), delayed: p.sym.k !== 'c' });
+      else if (m.state === 'error' && hasData && !p.pollFail) setMeta(k, { state: 'ok', updatedAt: m.updatedAt || now });
+    });
   }
 
   var lastTxt = '';
@@ -68,16 +82,18 @@
     lastTxt = txt;
 
     bar.setAttribute('data-state', state);
+    var elSym = document.getElementById('marketSym');
     var elSrc = document.getElementById('marketSource');
     var elFr = document.getElementById('marketFreshness');
     var btn = document.getElementById('retryData');
+    if (elSym) elSym.textContent = sym.s;
     if (elSrc) elSrc.textContent = src + (meta.delayed ? ' · غير لحظي' : '');
     if (elFr) elFr.textContent = msg;
     if (btn) btn.hidden = !(state === 'error' || state === 'offline' || state === 'stale');
   }
 
   function hook() {
-    if (typeof Pane !== 'function' || Pane.prototype.__msHooked) { render(); return; }
+    if (typeof Pane !== 'function' || Pane.prototype.__msHooked) { reconcile(); render(); return; }
     Pane.prototype.__msHooked = true;
 
     var _load = Pane.prototype.load;
@@ -109,8 +125,8 @@
         var self = this, k = keyOf(self.sym);
         var p = _poll.apply(self, arguments);
         if (p && typeof p.then === 'function') return p.then(function (r) {
-          if (!self.dead && self.raw && self.raw.length) setMeta(k, { state: 'ok', updatedAt: Date.now() });
-          else setMeta(k, { state: 'error' });
+          if (self.pollFail) setMeta(k, { state: 'error' });
+          else if (!self.dead && self.raw && self.raw.length) setMeta(k, { state: 'ok', updatedAt: Date.now() });
           render(); return r;
         });
         return p;
@@ -130,14 +146,15 @@
       btn.hidden = true; lastTxt = '';
       pane.load();
     });
-    window.addEventListener('online', function () { lastTxt = ''; render(); });
+    window.addEventListener('online', function () { lastTxt = ''; reconcile(); render(); });
     window.addEventListener('offline', function () { lastTxt = ''; render(); });
     hook();
-    if (!timer) timer = setInterval(function () { lastTxt = ''; render(); }, 15000);
+    reconcile(); render();
+    if (!timer) timer = setInterval(function () { reconcile(); lastTxt = ''; render(); }, 5000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.MarketStatus = { ageLabel: ageLabel, classify: classify, render: render, meta: META };
+  window.MarketStatus = { ageLabel: ageLabel, classify: classify, render: render, reconcile: reconcile, meta: META };
 })();

@@ -175,6 +175,7 @@ class Pane {
     this.drawings = this.ldDr(this.sym);
     try {
       const r = await loadCandles(this.sym, this.tf);
+      if (!this.alive) return;
       if (!r.candles.length) throw new Error('لا توجد بيانات');
       this.raw = r.candles; this.data = this.applyCtype(this.raw); this.name = r.name || ''; this.cur = r.currency || '';
       const p = this.data[this.data.length - 1].close;
@@ -196,6 +197,7 @@ class Pane {
     this.loadingOld = true;
     try {
       const r = await loadCandles(this.sym, this.tf, this.data[0].time);
+      if (!this.alive) return;
       if (!r.candles.length) { this.noMore = true; return; }
       const rg = this.chart.timeScale().getVisibleLogicalRange(); const oldN = this.data.length;
       this.raw = cleanC([...r.candles, ...(this.raw || this.data)]); this.data = this.applyCtype(this.raw);
@@ -205,7 +207,7 @@ class Pane {
     } catch (e) { this.noMore = true; }
     this.loadingOld = false;
   }
-  refreshAll() { this.refreshInd(); this.runSMC(); this.head(false); this.sig = null; this.updateHtf(); }
+  refreshAll() { if (!this.alive) return; this.refreshInd(); this.runSMC(); this.head(false); this.sig = null; this.updateHtf(); }
   runSMC() { this.smc = SMC.computeSMC(this.data); }
   startLive() {
     if (this.rp) return;
@@ -216,9 +218,10 @@ class Pane {
     const host = this.wsFail % 2 ? 'wss://data-stream.binance.vision/ws/' : 'wss://stream.binance.com:9443/ws/';
     const ws = this.ws = new WebSocket(host + this.sym.s.toLowerCase() + '@kline_' + ((typeof AGR !== 'undefined' && AGR[this.tf]) || this.tf));
     ws.onmessage = (m) => { try { const k = JSON.parse(m.data).k; if (k) this.tick({ time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v, tb: +k.V }); } catch (e) {} };
-    ws.onclose = () => { if (!this.alive || this.rp) return; this.wsFail++; this.wsT = setTimeout(() => this.openWs(), 3000); };
+    ws.onclose = () => { if (!this.alive || this.rp) return; this.wsFail++; if (this.wsFail > 12) { this.wsDead = true; return; } const d = Math.min(30000, 3000 * Math.pow(2, Math.min(this.wsFail - 1, 4))); this.wsT = setTimeout(() => this.openWs(), d); };
   }
   tick(c) {
+    if (!this.alive) return;
     const ivl = TFS[this.tf] || 3600, bt = Math.floor(c.time / ivl) * ivl;
     const d = this.raw || this.data, l = d[d.length - 1];
     if (!l || bt < l.time) return;
@@ -232,7 +235,7 @@ class Pane {
     if (!this.tt) this.tt = setTimeout(() => { this.tt = null; this.refreshInd(); this.runSMC(); this.sig = null; }, 900);
   }
   price(p) { S.last[symKey(this.sym)] = p; checkAlerts(symKey(this.sym), p); paperTick(); this.head(false); }
-  async pollStock() { try { const r = await loadCandles(this.sym, this.tf); if (r.candles.length) { this.raw = r.candles; this.data = this.applyCtype(this.raw); this.series.setData(this.data); this.refreshAll(); this.price(this.raw[this.raw.length - 1].close); } } catch (e) {} }
+  async pollStock() { if (!this.alive) return; try { const r = await loadCandles(this.sym, this.tf); if (!this.alive) return; if (r.candles.length) { this.raw = r.candles; this.data = this.applyCtype(this.raw); this.series.setData(this.data); this.refreshAll(); this.price(this.raw[this.raw.length - 1].close); this.pollFail = 0; } else { this.pollFail = Date.now(); } } catch (e) { this.pollFail = Date.now(); } }
   volPt(c) { const v = S.ind.c.vol; return { time: c.time, value: c.volume, color: hexA(c.close >= c.open ? v.up : v.dn, v.a) }; }
 
   /* ---- indicators ---- */
@@ -445,7 +448,7 @@ class Pane {
     });
     const up = (e) => {
       if (this.cd) { const cd = this.cd; this.cd = null; setTimeout(() => (this._blocking = false), 0);
-        if (e.type === 'pointerup' && !cd.moved && Date.now() - cd.t < 600) { if (!this.curSet) { this.curSet = true; const sz = this.plotSize(); this.cur = { x: Math.max(1, Math.min(sz.w - 1, cd.sx)), y: Math.max(1, Math.min(sz.h - 1, cd.sy)) }; if (this.draft) this.draft.pts[1] = this.snap(this.cur.x, this.cur.y); this.sig = null; } else this.curConfirm(); }
+        if (e.type === 'pointerup' && !cd.moved && Date.now() - cd.t < 600) { if (!this.curSet) { this.curSet = true; const sz = this.plotSize(); this.cur = { x: Math.max(1, Math.min(sz.w - 1, cd.sx)), y: Math.max(1, Math.min(sz.h - 1, cd.sy)) }; if (this.draft) { this.draft.pts[1] = this.snap(this.cur.x, this.cur.y); } else if (S.tool !== 'select' && !this.rp) { this.place(this.cur.x, this.cur.y); } this.sig = null; } else this.curConfirm(); }
         return; }
       if (this.tap) { const tp = this.tap; this.tap = null; if (e.type === 'pointerup' && !tp.moved && Date.now() - tp.t < 600 && S.tool !== 'select') { this.tap = {}; this.place(tp.x, tp.y); this.tap = null; } return; }
       if (!this.drag && this.pend) { const { x, y } = rel(e); if (Math.hypot(x - this.pend.x, y - this.pend.y) < 8) { this.sel = this.pend.d; try { navigator.vibrate && navigator.vibrate(12); } catch (er) {} this.sig = null; syncSel(); } this.pend = null; return; }
