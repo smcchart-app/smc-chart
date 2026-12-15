@@ -28,9 +28,12 @@ async function binGet(path) {
 }
 function parseK(a) { return a.map((k) => ({ time: Math.floor(k[0] / 1000), open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5], tb: +k[9] })); }
 function cleanC(a) {
-  a.sort((x, y) => x.time - y.time);
+  /* v75: استبعاد أي شمعة سعرها صفر أو غير منتهي (بنتيج من Yahoo أحياناً لشمعة يوم لسه مااتداولش) */
+  const ok = [];
+  for (const c of a) { if (!c) continue; if (!isFinite(c.close) || c.close <= 0) continue; if (!isFinite(c.open) || !isFinite(c.high) || !isFinite(c.low)) continue; ok.push(c); }
+  ok.sort((x, y) => x.time - y.time);
   const o = [];
-  for (const c of a) { if (o.length && o[o.length - 1].time === c.time) o[o.length - 1] = c; else o.push(c); }
+  for (const c of ok) { if (o.length && o[o.length - 1].time === c.time) o[o.length - 1] = c; else o.push(c); }
   return o;
 }
 function aggC(cs, secs) {
