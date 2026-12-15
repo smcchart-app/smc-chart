@@ -261,3 +261,6 @@ body.light #ctMenu button.on{background:#f0f3fa;color:#000}
   #side .collapse,#side .handle,#sideToggle{min-width:22px}
   .chips button,.chip{min-height:30px;padding-top:4px;padding-bottom:4px}
 }
+
+/* v75 — علامة «آخر بيانات» على صف المراقبة لما السعر مش بتاع النهاردة */
+.wrow .old{font-size:10px;color:var(--ac2);opacity:.9;margin-top:2px}

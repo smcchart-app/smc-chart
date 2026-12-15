@@ -272,7 +272,7 @@ class Pane {
   }
   ohlc(c, prev) {
     const up = c.close >= c.open, cl = up ? 'up' : 'dn', ch = prev ? ((c.close - prev.close) / prev.close * 100) : 0;
-    return `<span class="${cl}">O ${fmtP(c.open)}</span><span class="${cl}">H ${fmtP(c.high)}</span><span class="${cl}">L ${fmtP(c.low)}</span><span class="${cl}">C ${fmtP(c.close)} (${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%)</span>`;
+    return `<span class="${cl}">O ${fmtP(c.open)}</span><span class="${cl}">H ${fmtP(c.high)}</span><span class="${cl}">L ${fmtP(c.low)}</span><span class="${cl}">C ${fmtP(c.close)} (${(typeof ch === 'number' && isFinite(ch)) ? (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%' : '—'})</span>`;
   }
   legend(p) {
     if (this.dead) return;
@@ -713,7 +713,10 @@ function renderWatch() {
   S.watch.forEach((s, i) => {
     const k = symKey(s), r = document.createElement('div'); r.className = 'wrow'; r.dataset.k = k;
     const px = S.last[k], ch = S.chg[k];
-    r.innerHTML = `<span class="nm">${s.s}</span><span class="pr">${px ? fmtP(px) : '...'}<div class="ch ${ch >= 0 ? 'up' : 'dn'}">${ch != null ? (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%' : ''}</div></span><span class="x" data-i="${i}">×</span>`;
+    const chTxt = (typeof ch === 'number' && isFinite(ch)) ? (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%' : '—';
+    let oldTag = '';
+    if (s.k === 's' && S.lastT && S.lastT[symKey(s)]) { const dt = new Date(S.lastT[symKey(s)]); if (dt.toDateString() !== new Date().toDateString()) oldTag = `<div class="old" title="آخر بيانات ${dt.toLocaleDateString('en-GB')}">· ${dt.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })}</div>`; }
+    r.innerHTML = `<span class="nm">${s.s}</span><span class="pr">${px > 0 ? fmtP(px) : '...'}<div class="ch ${(typeof ch === 'number' && isFinite(ch)) ? (ch >= 0 ? 'up' : 'dn') : ''}">${chTxt}</div>${oldTag}</span><span class="x" data-i="${i}">×</span>`;
     r.onclick = (e) => { if (e.target.classList.contains('x')) { S.watch.splice(i, 1); store.set('watch', S.watch); renderWatch(); return; } S.act.setSymbol(s); if (innerWidth <= 820) $('#side').classList.add('hide'); };
     n.appendChild(r);
   });
@@ -728,7 +731,7 @@ async function pollWatch() {
     const keys = new Set([...S.watch, ...S.alerts.filter((a) => !a.done).map((a) => ({ k: a.key.split(':')[0], s: a.key.split(':').slice(1).join(':') })), ...S.paper.pos.map((p) => ({ k: p.key.split(':')[0], s: p.key.split(':').slice(1).join(':') }))].map(symKey));
     const cr = [...keys].filter((k) => k[0] === 'c').map((k) => k.slice(2));
     if (cr.length) { const a = await binGet('/api/v3/ticker/24hr?symbols=' + encodeURIComponent(JSON.stringify(cr.slice(0, 100)))); a.forEach((x) => { const k = 'c:' + x.symbol; S.last[k] = +x.lastPrice; S.chg[k] = +x.priceChangePercent; checkAlerts(k, +x.lastPrice); }); }
-    for (const k of [...keys].filter((k) => k[0] === 's').slice(0, 8)) { try { const r = await fetch(`/api/yf?symbol=${encodeURIComponent(k.slice(2))}&interval=1d&range=5d`); const d = await r.json(); if (d.candles && d.candles.length > 1) { const cs = d.candles, p = cs[cs.length - 1].c; S.last[k] = p; S.chg[k] = (p - cs[cs.length - 2].c) / cs[cs.length - 2].c * 100; checkAlerts(k, p); } } catch (e) {} }
+    for (const k of [...keys].filter((k) => k[0] === 's').slice(0, 8)) { try { const r = await fetch(`/api/yf?symbol=${encodeURIComponent(k.slice(2))}&interval=1d&range=5d`); const d = await r.json(); const cs = (d.candles || []).filter((x) => x && isFinite(x.c) && x.c > 0); if (cs.length) { S.lastT = S.lastT || {}; S.lastT[k] = cs[cs.length - 1].t; } if (cs.length > 1) { const p = cs[cs.length - 1].c, prev = cs[cs.length - 2].c; if (p > 0 && prev > 0) { S.last[k] = p; S.chg[k] = (p - prev) / prev * 100; checkAlerts(k, p); } else { S.chg[k] = null; } } else if (cs.length) { S.chg[k] = null; } } catch (e) {} }
     renderWatch(); paperTick();
   } catch (e) {}
   polling = false;
@@ -776,6 +779,7 @@ function addAlert(sym, price, cur) {
 }
 function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = 0.15; o.start(); o.stop(a.currentTime + 0.35); } catch (e) {} }
 function checkAlerts(key, px) {
+  if (!(typeof px === 'number' && isFinite(px) && px > 0)) return; /* v75: قراءة صفرية ما تفعّلش تنبيه */
   let ch = false;
   for (const a of S.alerts) if (!a.done && a.key === key && ((a.dir === 'above' && px >= a.price) || (a.dir === 'below' && px <= a.price))) {
     a.done = true; ch = true; const msg = `${a.name} وصل ${fmtP(a.price)} (السعر ${fmtP(px)})`; toast('🔔 ' + msg); beep();
