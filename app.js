@@ -600,13 +600,11 @@ function buildTools() {
   [['undo', 'تراجع (Ctrl+Z)', () => S.act && S.act.undoRedo(-1)], ['redo', 'إعادة (Ctrl+Y)', () => S.act && S.act.undoRedo(1)], ['eye', 'إخفاء/إظهار كل الرسومات', (b) => { S.hideDr = !S.hideDr; b.classList.toggle('on', S.hideDr); S.panes.forEach((q) => (q.sig = null)); }]].forEach(([k, t, f]) => { const b = document.createElement('button'); b.title = t; b.innerHTML = `<svg viewBox="0 0 24 24">${SVG[k]}</svg>`; b.onclick = () => f(b); n.appendChild(b); });
   const del = document.createElement('button'); del.id = 'delBtn'; del.title = 'حذف المحدد (Delete)'; del.innerHTML = `<svg viewBox="0 0 24 24">${SVG.trash}</svg>`; del.style.opacity = 0.4; del.onclick = () => S.act && S.act.delSel(); n.appendChild(del);
   const clr = document.createElement('button'); clr.title = 'مسح كل الرسومات'; clr.textContent = '✕'; clr.style.color = '#ef5350'; clr.onclick = () => S.act && S.act.clearAll(); n.appendChild(clr);
-  /* v79: زرار واضح «مسح الكل» للرمز الحالي — بتأكيد، وفي متناول الإيد على الموبايل */
+  /* v82: «مسح الكل» في الشريط الجانبي (طلب المستخدم) — أيقونة + ليبل، بتأكيد قبل التنفيذ */
   if (!document.getElementById('clrAllBtn')) { const ca = document.createElement('button'); ca.id = 'clrAllBtn'; ca.type = 'button'; ca.title = 'مسح كل الرسومات على الرمز الحالي (بيتأكد الأول)';
-    ca.textContent = '🗑 مسح الكل';
-    ca.style.cssText = 'position:fixed;left:98px;bottom:96px;z-index:6;padding:11px 12px;border:1px solid #5a2b2b;border-radius:10px;background:rgba(42,27,30,.95);color:#ff9e9c;font:700 12.5px/1 -apple-system,Segoe UI,Roboto,Tahoma,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45)';
-    ['pointerdown', 'touchstart'].forEach((ev) => ca.addEventListener(ev, (e) => e.stopPropagation()));
+    ca.innerHTML = `<svg viewBox="0 0 24 24">${SVG.trash}</svg><i>مسح الكل</i>`;
     ca.onclick = (e) => { e.preventDefault(); e.stopPropagation(); if (S.act) S.act.clearAll(); };
-    document.body.appendChild(ca); }
+    n.appendChild(ca); }
   n.insertAdjacentHTML('beforeend', '<div class="sep"></div>');
   const fit = document.createElement('button'); fit.title = 'إعادة ضبط العرض'; fit.innerHTML = `<svg viewBox="0 0 24 24">${SVG.fit}</svg>`; fit.onclick = () => { const p = S.act; if (!p) return; const n2 = p.data.length; p.chart.priceScale('right').applyOptions({ autoScale: true }); p.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n2 - 120), to: n2 + 8 }); }; n.appendChild(fit);
   setTool('select');
