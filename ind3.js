@@ -7,6 +7,12 @@
   const col = (d, k) => d.map((x) => x[k]);
   const L = (a, c, w = 1.5, st = 0, extra) => Object.assign({ a, c, w, st }, extra || {});
   const add = (o) => REG.push(o);
+  const trA = (d) => d.map((x, i) => i ? Math.max(x.high - x.low, Math.abs(x.high - d[i - 1].close), Math.abs(x.low - d[i - 1].close)) : x.high - x.low);
+  const hl2 = (d) => d.map((x) => (x.high + x.low) / 2);
+  const hh = (a, n) => a.map((_, i) => { if (i < n - 1) return null; let m = -Infinity; for (let j = i - n + 1; j <= i; j++) if (a[j] > m) m = a[j]; return m; });
+  const ll = (a, n) => a.map((_, i) => { if (i < n - 1) return null; let m = Infinity; for (let j = i - n + 1; j <= i; j++) if (a[j] < m) m = a[j]; return m; });
+  const subA = (a, b) => a.map((x, i) => (isn(x) || isn(b[i]) ? null : x - b[i]));
+  const addA = (a, b) => a.map((x, i) => (isn(x) || isn(b[i]) ? null : x + b[i]));
 
   /* ---------- متوسطات ---------- */
   function wma(a, n) {
@@ -150,5 +156,69 @@
         o[i] = v;
       }
       return { lines: [L(o, C.c, 1.5)], levels: [{ v: 0 }] };
+    } });
+
+  /* ---------- دفعة ١ب (v87): اتجاه وتقلب ---------- */
+  add({ id: 'vortex', name: 'Vortex (VI+ / VI−)', grp: 'p', p: { len: 14 }, lbl: { len: 'الفترة' }, c: { p: '#2962ff', m: '#ef5350' }, clbl: { p: 'VI+', m: 'VI−' },
+    run: (d, p, C) => {
+      const tr = trA(d), vp = [0], vm = [0];
+      for (let i = 1; i < d.length; i++) { vp.push(Math.abs(d[i].high - d[i - 1].low)); vm.push(Math.abs(d[i].low - d[i - 1].high)); }
+      const str = sma(tr, p.len), svp = sma(vp, p.len), svm = sma(vm, p.len);
+      return { lines: [L(svp.map((x, i) => (isn(x) || !str[i] ? null : x / str[i])), C.p, 1.4), L(svm.map((x, i) => (isn(x) || !str[i] ? null : x / str[i])), C.m, 1.4)], levels: [{ v: 1 }] };
+    } });
+  add({ id: 'mass', name: 'Mass Index', grp: 'p', p: { emaLen: 9, sumLen: 25 }, lbl: { emaLen: 'فترة EMA', sumLen: 'فترة الجمع' }, c: { c: '#ff9800' }, clbl: { c: 'اللون' },
+    run: (d, p, C) => {
+      const rng = d.map((x) => x.high - x.low), e1 = ema(rng, p.emaLen), e2 = ema(e1, p.emaLen);
+      const rat = e1.map((v, i) => (isn(v) || isn(e2[i]) || e2[i] === 0 ? null : v / e2[i]));
+      const out = sma(rat, p.sumLen).map((v) => (isn(v) ? null : v * p.sumLen));
+      return { lines: [L(out, C.c, 1.5)], levels: [{ v: 27 }, { v: 26.5 }] };
+    } });
+  add({ id: 'ac', name: 'Accelerator (AC)', grp: 'p', p: { f: 5, s: 34, sm: 5 }, lbl: { f: 'سريع', s: 'بطيء', sm: 'تنعيم' }, c: { c: '#26a69a' }, clbl: { c: 'اللون' },
+    run: (d, p, C) => { const m = hl2(d), ao = subA(sma(m, p.f), sma(m, p.s)); return { lines: [L(subA(ao, sma(ao, p.sm)), C.c, 1.5)], levels: [{ v: 0 }] }; } });
+  add({ id: 'uo', name: 'Ultimate Oscillator', grp: 'p', p: { s: 7, m: 14, l: 28 }, lbl: { s: 'قصير', m: 'متوسط', l: 'طويل' }, c: { c: '#ef5350' }, clbl: { c: 'اللون' },
+    run: (d, p, C) => {
+      const bp = d.map((x, i) => (i ? x.close - Math.min(x.low, d[i - 1].close) : 0)), tr = trA(d);
+      const avg = (n) => { const sb = sma(bp, n), st = sma(tr, n); return sb.map((v, i) => (isn(v) || !st[i] ? null : v / st[i])); };
+      const a1 = avg(p.s), a2 = avg(p.m), a3 = avg(p.l);
+      return { lines: [L(a1.map((v, i) => (isn(v) || isn(a2[i]) || isn(a3[i]) ? null : 100 * (4 * v + 2 * a2[i] + a3[i]) / 7)), C.c, 1.5)], levels: [{ v: 70 }, { v: 30 }] };
+    } });
+  add({ id: 'fisher', name: 'Fisher Transform', grp: 'p', p: { len: 9 }, lbl: { len: 'الفترة' }, c: { f: '#2962ff', s: '#ff9800' }, clbl: { f: 'Fisher', s: 'الإشارة' },
+    run: (d, p, C) => {
+      const m = hl2(d), h = hh(m, p.len), l = ll(m, p.len), fish = new Array(d.length).fill(null), trig = new Array(d.length).fill(null);
+      let val = 0, pf = 0;
+      for (let i = 0; i < d.length; i++) {
+        if (isn(h[i]) || isn(l[i]) || h[i] === l[i]) continue;
+        val = 0.33 * 2 * ((m[i] - l[i]) / (h[i] - l[i]) - 0.5) + 0.67 * val;
+        val = Math.max(-0.999, Math.min(0.999, val));
+        const f = 0.5 * Math.log((1 + val) / (1 - val)) + 0.5 * pf;
+        fish[i] = f; trig[i] = pf; pf = f;
+      }
+      return { lines: [L(fish, C.f, 1.5), L(trig, C.s, 1.2)], levels: [{ v: 0 }] };
+    } });
+  add({ id: 'coppock', name: 'Coppock Curve', grp: 'p', p: { wma: 10, l1: 14, l2: 11 }, lbl: { wma: 'WMA', l1: 'ROC1', l2: 'ROC2' }, c: { c: '#42a5f5' }, clbl: { c: 'اللون' },
+    run: (d, p, C) => {
+      const roc = (n) => d.map((x, i) => (i < n || !d[i - n].close ? null : 100 * (x.close - d[i - n].close) / d[i - n].close));
+      return { lines: [L(wma(addA(roc(p.l1), roc(p.l2)), p.wma), C.c, 1.6)], levels: [{ v: 0 }] };
+    } });
+  add({ id: 'kst', name: 'KST (Know Sure Thing)', grp: 'p', p: { sig: 9 }, lbl: { sig: 'الإشارة' }, c: { c: '#26a69a', s: '#ef5350' }, clbl: { c: 'KST', s: 'الإشارة' },
+    run: (d, p, C) => {
+      const roc = (n) => d.map((x, i) => (i < n || !d[i - n].close ? null : 100 * (x.close - d[i - n].close) / d[i - n].close));
+      const r1 = sma(roc(10), 10), r2 = sma(roc(15), 10), r3 = sma(roc(20), 10), r4 = sma(roc(30), 15);
+      const k = r1.map((_, i) => (isn(r1[i]) || isn(r2[i]) || isn(r3[i]) || isn(r4[i]) ? null : r1[i] + 2 * r2[i] + 3 * r3[i] + 4 * r4[i]));
+      return { lines: [L(k, C.c, 1.5), L(sma(k, p.sig), C.s, 1.2)], levels: [{ v: 0 }] };
+    } });
+  add({ id: 'stdev', name: 'StdDev (انحراف معياري)', grp: 'p', p: { len: 20 }, lbl: { len: 'الفترة' }, c: { c: '#ffa726' }, clbl: { c: 'اللون' },
+    run: (d, p, C) => ({ lines: [L(stdev(col(d, 'close'), p.len), C.c, 1.5)] }) });
+  add({ id: 'hv', name: 'HV (تقلب تاريخي %)', grp: 'p', p: { len: 10 }, lbl: { len: 'الفترة' }, c: { c: '#ef5350' }, clbl: { c: 'اللون' },
+    run: (d, p, C) => {
+      const lr = d.map((x, i) => (i && d[i - 1].close > 0 ? Math.log(x.close / d[i - 1].close) : null));
+      const sd = stdev(lr, p.len);
+      return { lines: [L(sd.map((v) => (isn(v) ? null : v * Math.sqrt(365) * 100)), C.c, 1.5)] };
+    } });
+  add({ id: 'bbpctb', name: 'Bollinger %B', grp: 'p', p: { len: 20, mult: 2 }, lbl: { len: 'الفترة', mult: 'الانحراف' }, c: { c: '#2962ff' }, clbl: { c: 'اللون' },
+    run: (d, p, C) => {
+      const cl = col(d, 'close'), mid = sma(cl, p.len), sd = stdev(cl, p.len);
+      const o = cl.map((v, i) => (isn(mid[i]) || isn(sd[i]) || sd[i] === 0 ? null : (v - (mid[i] - p.mult * sd[i])) / (2 * p.mult * sd[i])));
+      return { lines: [L(o, C.c, 1.5)], levels: [{ v: 1 }, { v: 0.5 }, { v: 0 }] };
     } });
 })();
