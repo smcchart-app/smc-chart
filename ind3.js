@@ -253,4 +253,31 @@
       const h = hh(col(d, 'high'), p.len), l = ll(col(d, 'low'), p.len), a = IND2.atrA(d, p.len);
       return { lines: [L(h.map((v, i) => (isn(v) || isn(a[i]) ? null : v - p.mult * a[i])), C.up, 1.3), L(l.map((v, i) => (isn(v) || isn(a[i]) ? null : v + p.mult * a[i])), C.dn, 1.3)] };
     } });
+
+  /* ---------- مرحلة ٢ب (v89): Ichimoku + Alligator (خطوط، بدون إزاحة أمامية) ---------- */
+  const shiftBack = (a, k) => a.map((_, i) => (i - k >= 0 ? a[i - k] : null));
+  add({ id: 'ichimoku', name: 'Ichimoku (خطوط)', grp: 'o', p: { tenkan: 9, kijun: 26, senkou: 52 }, lbl: { tenkan: 'تينكان', kijun: 'كيجون', senkou: 'سينكو B' },
+    c: { t: '#2962ff', k: '#ef5350', a: '#26a69a', b: '#ff9800', ch: '#9e9e9e' }, clbl: { t: 'تينكان', k: 'كيجون', a: 'سينكو A', b: 'سينكو B', ch: 'شيكو' },
+    run: (d, p, C) => {
+      const n = d.length, H = col(d, 'high'), Lo = col(d, 'low');
+      const mid = (len) => { const h = hh(H, len), l = ll(Lo, len); return h.map((v, i) => (isn(v) || isn(l[i]) ? null : (v + l[i]) / 2)); };
+      const tk = mid(p.tenkan), kj = mid(p.kijun);
+      const spanA = tk.map((v, i) => (isn(v) || isn(kj[i]) ? null : (v + kj[i]) / 2));
+      const spanB = mid(p.senkou);
+      const chikou = d.map((_, i) => (i + p.kijun < n ? d[i + p.kijun].close : null));
+      /* السحابة والشيكو بيترسموا في مكانهم الصح نسبةً للسعر: السحابة المحسوبة عند i بتظهر عند i+kijun */
+      return { lines: [
+        L(tk, C.t, 1.3), L(kj, C.k, 1.3),
+        L(shiftBack(spanA, p.kijun), C.a, 1.1, 0, { gaps: true }),
+        L(shiftBack(spanB, p.kijun), C.b, 1.1, 0, { gaps: true }),
+        L(chikou, C.ch, 1.1, 0, { gaps: true }),
+      ] };
+    } });
+  add({ id: 'alligator', name: 'Alligator (خطوط)', grp: 'o', p: { jaw: 13, jawS: 8, teeth: 8, teethS: 5, lips: 5, lipsS: 3 },
+    lbl: { jaw: 'الفك', jawS: 'إزاحة الفك', teeth: 'الأسنان', teethS: 'إزاحة الأسنان', lips: 'الشفايف', lipsS: 'إزاحة الشفايف' },
+    c: { j: '#2962ff', t: '#ef5350', l: '#26a69a' }, clbl: { j: 'الفك', t: 'الأسنان', l: 'الشفايف' },
+    run: (d, p, C) => {
+      const m = hl2(d), j = rma(m, p.jaw), t = rma(m, p.teeth), l = rma(m, p.lips);
+      return { lines: [L(shiftBack(j, p.jawS), C.j, 1.4, 0, { gaps: true }), L(shiftBack(t, p.teethS), C.t, 1.4, 0, { gaps: true }), L(shiftBack(l, p.lipsS), C.l, 1.4, 0, { gaps: true })] };
+    } });
 })();
