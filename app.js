@@ -892,8 +892,8 @@ function updateHint() {
     $('#hintMv').onclick = () => { p.moveMode = !p.moveMode; updateHint(); };
     $('#hintLk').onclick = () => { p.sel.locked = !p.sel.locked; p.saveDr(); updateHint(); }; $('#hintDup').onclick = () => p.dupSel(); $('#hintSet').onclick = () => openDrawOpts(p);
     const hz = $('#hintHz'), vt = $('#hintVt');
-    if (hz) hz.onclick = () => { const a = p.sel.pts; if (a.length >= 2 && !p.sel.locked) { a[1].p = a[0].p; p.saveDr(); p.sig = null; updateHint(); toast('النقطة الأولى ثابتة، والتانية اتحركت لمحاذاتها أفقي'); } };
-    if (vt) vt.onclick = () => { const a = p.sel.pts; if (a.length >= 2 && !p.sel.locked) { a[1].t = a[0].t; p.saveDr(); p.sig = null; updateHint(); toast('النقطة الأولى ثابتة، والتانية اتحركت لمحاذاتها رأسي'); } };
+    if (hz) hz.onclick = () => { if (window.__smcAlign) { window.__smcAlign('h'); return; } const a = p.sel.pts; if (a.length >= 2 && !p.sel.locked) { a[1].p = a[0].p; p.saveDr(); p.sig = null; updateHint(); } };
+    if (vt) vt.onclick = () => { if (window.__smcAlign) { window.__smcAlign('v'); return; } const a = p.sel.pts; if (a.length >= 2 && !p.sel.locked) { a[1].t = a[0].t; p.saveDr(); p.sig = null; updateHint(); } };
     $('#hintDel').onclick = () => p.delSel(); $('#hintOk').onclick = () => { p.sel = null; p.moveMode = false; p.sig = null; syncSel(); };
   } else h.hidden = true;
 }
@@ -905,11 +905,12 @@ window.__smcAlign = function (dir) {
   if (!p || !d || !d.pts || d.pts.length < 2) { toast('اختار رسمة الأول'); return false; }
   if (d.locked) { toast('الرسمة مقفولة — افتحها الأول'); return false; }
   const a = d.pts;
+  /* v80: الثابتة هي نقطة البداية (أول ضغطة وقت الرسم = pts[0]) والمتحركة نقطة النهاية (pts[1])، مهما كان اتجاه الرسم */
   if (dir === 'v') a[1].t = a[0].t; else a[1].p = a[0].p;
   p.drag = null; p.pend = null; p.draft = null; p.sig = null;
   try { p.saveDr(); } catch (e) {}
   try { if (typeof syncSel === 'function') syncSel(); else if (typeof updateHint === 'function') updateHint(); } catch (e) {}
-  toast(dir === 'v' ? 'اتسوّت رأسية: النقطة الأولى ثابتة والتانية اتحركت' : 'اتسوّت أفقية: النقطة الأولى ثابتة والتانية اتحركت');
+  toast(dir === 'v' ? 'اتسوّت رأسية: نقطة البداية ثابتة — نقطة النهاية اتحركت' : 'اتسوّت أفقية: نقطة البداية ثابتة — نقطة النهاية اتحركت');
   return true;
 };
 (function () {
