@@ -15,7 +15,7 @@
     const ds = d.ds == null ? (d.dash ? 1 : 0) : d.ds, w = d.w == null ? 1.5 : d.w;
     const col = toHex(d.color || '#2962ff');
     let h = '<span class="db dbh" id="dbHd" title="اسحب لتحريك الشريط (ضغطتين = رجوع للوضع التلقائي)">⠿</span><button class="db" id="dbSet" title="كل الإعدادات">⋯</button><button class="db" id="dbDel" title="حذف" style="color:#ff9e9c">🗑</button>';
-    if (canStraight(T)) h += '<button class="db" id="dbHz" title="تسوية: أفقي تماماً">∠</button><button class="db" id="dbVt" title="تسوية: رأسي تماماً">⬍</button>';
+    if (canStraight(T)) h += '<button class="db" id="dbHz" title="تسوية أفقية: النقطة الأولى تفضل مكانها والتانية تتحرك لنفس سعرها">∠</button><button class="db" id="dbVt" title="تسوية رأسية: النقطة الأولى تفضل مكانها والتانية تتحرك لنفس وقتها">⬍</button>';
     if (T !== 'text') h += `<button class="db" id="dbDs" title="نمط الخط">${['—', '– –', '⋯'][ds] || '—'}</button><button class="db dbw" id="dbW" title="سمك الخط">${w}px</button>`;
     h += `<label class="db dbc" title="${T === 'text' ? 'لون النص' : 'لون القلم'}" style="border-bottom:3px solid ${col}">${T === 'text' ? 'T' : '✎'}<input type="color" id="dbCc" value="${col}"></label>`;
     if (canExt(T)) { const st = d.exl && d.exr ? '⇤⇥' : d.exl ? '⇤' : (d.exr !== false ? '⇥' : '▭'); h += `<button class="db" id="dbEx" title="مد الخط">${st}</button>`; }
@@ -33,8 +33,8 @@
       hd.ondblclick = () => { dpos = null; store.set('dbarPos', null); place(p); };
     }
     const hz = g('dbHz'), vt = g('dbVt');
-    if (hz) hz.onclick = () => { const a = d.pts; if (a.length >= 2 && !d.locked) { const m = (a[0].p + a[1].p) / 2; a[0].p = m; a[1].p = m; upd(); } };
-    if (vt) vt.onclick = () => { const a = d.pts; if (a.length >= 2 && !d.locked) { const m = Math.round((a[0].t + a[1].t) / 2); a[0].t = m; a[1].t = m; upd(); } };
+    if (hz) hz.onclick = () => { const a = d.pts; if (a.length >= 2 && !d.locked) { a[1].p = a[0].p; upd(); toast('النقطة الأولى ثابتة، والتانية اتحركت لنفس سعرها'); } };
+    if (vt) vt.onclick = () => { const a = d.pts; if (a.length >= 2 && !d.locked) { a[1].t = a[0].t; upd(); toast('النقطة الأولى ثابتة، والتانية اتحركت لنفس وقتها'); } };
     const dsB = g('dbDs'); if (dsB) dsB.onclick = () => { const cur = d.ds == null ? (d.dash ? 1 : 0) : d.ds; d.ds = (cur + 1) % 3; delete d.dash; dsB.textContent = ['—', '– –', '⋯'][d.ds]; upd(); };
     const wB = g('dbW'); if (wB) wB.onclick = () => { const WS = [1, 1.5, 2, 3, 4, 6], cur = d.w == null ? 1.5 : d.w; const i = WS.findIndex((x) => x >= cur); d.w = WS[(i + 1) % WS.length]; wB.textContent = d.w + 'px'; upd(); };
     const cc = g('dbCc'); if (cc) cc.oninput = () => { d.color = cc.value; cc.parentNode.style.borderBottomColor = cc.value; const c2 = $('#colorIn'); if (c2) c2.value = cc.value; upd(); };
