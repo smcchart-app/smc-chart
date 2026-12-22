@@ -94,19 +94,56 @@
     return L.join('\n');
   }
   function add(role, txt) { const m = document.createElement('div'); m.className = 'm ' + role; m.textContent = txt; log.appendChild(m); log.scrollTop = log.scrollHeight; return m; }
+  /* v81: الشات جوه التطبيق — لو فيه بريدج SMCApp.groq بنكلّمه هو (POST من أندرويد لوسيط Cloudflare)،
+     وإلا بنستخدم /api/groq بتاع الموقع زي الأول. ولو الشات مش متاح خالص بنقول للمستخدم بالعربي
+     وبنقفل الإدخال بدل ما يبعت رسايل فاشلة. */
+  const APPB = (window.SMCApp && typeof window.SMCApp.groq === 'function') ? window.SMCApp : null;
+  let dead = false;
+  const ARERR = {
+    not_available_in_app: 'الشات الذكي مش متاح في نسخة التطبيق دي. نزّل آخر نسخة من التطبيق (أو افتح الموقع من المتصفح) عشان يشتغل.',
+    app_net: 'مفيش اتصال بسيرفر المساعد — اتأكد من النت وجرب تاني.',
+  };
+  function errText(j, status) {
+    const code = j && (j.error || j.message);
+    if (code === 'not_available_in_app') return ARERR.not_available_in_app;
+    if (code === 'app_net') return ARERR.app_net;
+    if (status === 429) return 'طلبات كتير — استنى دقيقة وجرب تاني.';
+    if (status === 503) return 'الشات الذكي مش مفعّل على السيرفر دلوقتي — جرب تاني بعد شوية.';
+    if (code) return 'حصلت مشكلة في الاتصال بالمساعد (' + code + ') — جرب تاني.';
+    return 'مفيش اتصال — جرب تاني.';
+  }
+  function kill(msg) {
+    dead = true; try { inp.disabled = true; btn.disabled = true; inp.placeholder = 'الشات مش متاح في النسخة دي'; } catch (e) {}
+    if (msg) add('a', msg);
+  }
+  async function askGroq(payload) {
+    if (APPB) {
+      try { const t = APPB.groq(payload); return { j: JSON.parse(t), status: 200 }; }
+      catch (e) { return { j: { error: 'app_net' }, status: 0 }; }
+    }
+    const r = await fetch('/api/groq', { method: 'POST', headers: { 'content-type': 'application/json' }, body: payload });
+    const j = await r.json().catch(() => null);
+    return { j, status: r.status };
+  }
   async function send() {
+    if (dead) return;
     const q = inp.value.trim(); if (!q) return;
     inp.value = ''; add('u', q); btn.disabled = true;
     const thinking = add('a', '⏳ ...');
     const body = hist.concat([{ role: 'user', content: 'سياق الشارت الحالي:\n' + ctxText() + '\n\nسؤال المستخدم: ' + q }]);
     try {
-      const r = await fetch('/api/groq', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: body }) });
-      const j = await r.json().catch(() => null);
+      const { j, status } = await askGroq(JSON.stringify({ messages: body }));
       const rep = j && j.reply;
-      thinking.textContent = rep ? rep.replace(/\*\*/g, '').replace(/\u200f|\u200e/g, '') : ('حصلت مشكلة: ' + ((j && j.error) || r.status));
-      if (rep) { hist.push({ role: 'user', content: q }, { role: 'user', content: '(رد سابق من المساعد): ' + rep.slice(0, 500) }); while (hist.length > 8) hist.shift(); }
+      if (rep) {
+        thinking.textContent = rep.replace(/\*\*/g, '').replace(/\u200f|\u200e/g, '');
+        hist.push({ role: 'user', content: q }, { role: 'user', content: '(رد سابق من المساعد): ' + rep.slice(0, 500) }); while (hist.length > 8) hist.shift();
+      } else {
+        thinking.textContent = errText(j, status);
+        const code = j && j.error;
+        if (code === 'not_available_in_app' || code === 'app_net' || status === 503) kill('');
+      }
     } catch (e) { thinking.textContent = 'مفيش اتصال — جرب تاني.'; }
-    btn.disabled = false; inp.focus();
+    if (!dead) { btn.disabled = false; inp.focus(); }
   }
   btn.onclick = send;
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
