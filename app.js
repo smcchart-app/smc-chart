@@ -483,7 +483,7 @@ class Pane {
     this.add({ type: dr.type, pts: dr.pts, color: dr.color });
   }
   delSel() { if (!this.sel) return; this.drawings = this.drawings.filter((d) => d !== this.sel); this.sel = null; this.moveMode = false; this.saveDr(); this.sig = null; syncSel(); }
-  clearAll() { if (!this.drawings.length || !confirm('مسح كل الرسومات على ' + this.sym.s + '؟')) return; this.drawings = []; this.sel = null; this.saveDr(); this.sig = null; }
+  clearAll() { if (!this.drawings.length || !confirm('مسح كل الرسومات على ' + this.sym.s + '؟')) return; this.drawings = []; this.sel = null; this.moveMode = false; this.saveDr(); this.sig = null; try { syncSel(); } catch (e) {} }
 
   /* ---- render loop ---- */
   loop() {
