@@ -221,4 +221,36 @@
       const o = cl.map((v, i) => (isn(mid[i]) || isn(sd[i]) || sd[i] === 0 ? null : (v - (mid[i] - p.mult * sd[i])) / (2 * p.mult * sd[i])));
       return { lines: [L(o, C.c, 1.5)], levels: [{ v: 1 }, { v: 0.5 }, { v: 0 }] };
     } });
+
+  /* ---------- مرحلة ٢أ (v88): Supertrend + Chandelier ---------- */
+  function supertrendCalc(d, len, mult) {
+    const a = IND2.atrA(d, len), m = hl2(d), n = d.length;
+    const up = new Array(n).fill(null), dn = new Array(n).fill(null), dir = new Array(n).fill(0);
+    let fu = null, fl = null, tr = 1;
+    for (let i = 0; i < n; i++) {
+      if (isn(a[i])) continue;
+      const bu = m[i] + mult * a[i], bl = m[i] - mult * a[i];
+      const pc = i ? d[i - 1].close : d[i].close;
+      const nfu = fu == null || bu < fu || pc > fu ? bu : fu;
+      const nfl = fl == null || bl > fl || pc < fl ? bl : fl;
+      if (fu != null) { if (d[i].close > fu) tr = 1; else if (d[i].close < fl) tr = -1; }
+      fu = nfu; fl = nfl; dir[i] = tr;
+      if (tr === 1) up[i] = fl; else dn[i] = fu;
+    }
+    return { up, dn, dir };
+  }
+  add({ id: 'supertrend', name: 'Supertrend', grp: 'o', p: { len: 10, mult: 3 }, lbl: { len: 'فترة ATR', mult: 'المضاعف' },
+    c: { up: '#26a69a', dn: '#ef5350' }, clbl: { up: 'صاعد', dn: 'هابط' },
+    run: (d, p, C) => {
+      const o = supertrendCalc(d, p.len, p.mult);
+      const up = o.up.map((v, i) => (o.dir[i] === 1 ? v : null));
+      const dn = o.dn.map((v, i) => (o.dir[i] === -1 ? v : null));
+      return { lines: [L(up, C.up, 1.6, 0, { gaps: true }), L(dn, C.dn, 1.6, 0, { gaps: true })] };
+    } });
+  add({ id: 'chandelier', name: 'Chandelier Exit (وقف متتبع)', grp: 'o', p: { len: 22, mult: 3 }, lbl: { len: 'الفترة', mult: 'ATR مضاعف' },
+    c: { up: '#26a69a', dn: '#ef5350' }, clbl: { up: 'دعم (Long)', dn: 'مقاومة (Short)' },
+    run: (d, p, C) => {
+      const h = hh(col(d, 'high'), p.len), l = ll(col(d, 'low'), p.len), a = IND2.atrA(d, p.len);
+      return { lines: [L(h.map((v, i) => (isn(v) || isn(a[i]) ? null : v - p.mult * a[i])), C.up, 1.3), L(l.map((v, i) => (isn(v) || isn(a[i]) ? null : v + p.mult * a[i])), C.dn, 1.3)] };
+    } });
 })();
