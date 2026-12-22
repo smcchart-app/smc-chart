@@ -634,7 +634,7 @@ function setLayout(l) { S.layout = l; store.set('layout', l); buildPanes(); }
 function modal(html, onMount) { $('#modalBox').innerHTML = html; $('#modal').hidden = false; onMount && onMount($('#modalBox')); }
 function closeModal() { $('#modal').hidden = true; }
 $('#modal').addEventListener('pointerdown', (e) => { if (e.target.id === 'modal') closeModal(); });
-const STOCKS = [['AAPL', 'Apple'], ['MSFT', 'Microsoft'], ['GOOGL', 'Alphabet'], ['AMZN', 'Amazon'], ['NVDA', 'Nvidia'], ['TSLA', 'Tesla'], ['META', 'Meta'], ['NFLX', 'Netflix'], ['AMD', 'AMD'], ['^GSPC', 'S&P 500'], ['^IXIC', 'Nasdaq'], ['^DJI', 'Dow Jones'], ['COMI.CA', 'CIB مصر (EGX)'], ['HRHO.CA', 'هيرميس (EGX)'], ['TMGH.CA', 'طلعت مصطفى (EGX)'], ['EAST.CA', 'الشرقية للدخان (EGX)'], ['SWDY.CA', 'السويدي (EGX)'], ['ORAS.CA', 'أوراسكوم (EGX)'], ['ABUK.CA', 'أبوقير للأسمدة (EGX)'], ['FWRY.CA', 'فوري (EGX)'], ['ETEL.CA', 'المصرية للاتصالات (EGX)'], ['EFIH.CA', 'إي فاينانس (EGX)'], ['PHDC.CA', 'بالم هيلز (EGX)'], ['MNHD.CA', 'مدينة نصر (EGX)']];
+const STOCKS = [['AAPL', 'Apple'], ['MSFT', 'Microsoft'], ['GOOGL', 'Alphabet'], ['AMZN', 'Amazon'], ['NVDA', 'Nvidia'], ['TSLA', 'Tesla'], ['META', 'Meta'], ['NFLX', 'Netflix'], ['AMD', 'AMD'], ['^GSPC', 'S&P 500'], ['^IXIC', 'Nasdaq'], ['^DJI', 'Dow Jones'], ['COMI.CA', 'CIB مصر (EGX)'], ['HRHO.CA', 'هيرميس (EGX)'], ['TMGH.CA', 'طلعت مصطفى (EGX)'], ['EAST.CA', 'الشرقية للدخان (EGX)'], ['SWDY.CA', 'السويدي (EGX)'], ['ORAS.CA', 'أوراسكوم (EGX)'], ['ABUK.CA', 'أبوقير للأسمدة (EGX)'], ['FWRY.CA', 'فوري (EGX)'], ['ETEL.CA', 'المصرية للاتصالات (EGX)'], ['EFIH.CA', 'إي فاينانس (EGX)'], ['PHDC.CA', 'بالم هيلز (EGX)'], ['MNHD.CA', 'مدينة نصر (EGX)'], ['GC=F', 'الذهب (COMEX)']];
 let universe = null;
 async function loadUniverse() {
   if (universe) return universe;
@@ -651,7 +651,7 @@ async function openSearch(onPick) {
       const row = (a, b, sym) => { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = `<span><b>${a}</b> <small>${b}</small></span>`; r.onclick = () => pick(sym); L.appendChild(r); };
       st.forEach(([s, n]) => row(s, 'سهم · ' + n, { k: 's', s }));
       cr.forEach((s) => row(s, 'كريبتو · Binance', { k: 'c', s }));
-      if (t && /^[A-Z0-9.\-^]{1,20}$/.test(t) && !u.includes(t) && !STOCKS.find(([s]) => s === t)) row(t, 'افتح كسهم من Yahoo', { k: 's', s: t });
+      if (t && /^[A-Z0-9.\-^=]{1,20}$/.test(t) && !u.includes(t) && !STOCKS.find(([s]) => s === t)) row(t, 'افتح كسهم من Yahoo', { k: 's', s: t });
       if (!L.children.length) L.innerHTML = '<div class="muted">مفيش نتائج</div>'; else if (cr.length === 60) L.insertAdjacentHTML('beforeend', `<div class="muted">كل عملات Binance (${u.length} زوج): اكتب أكتر للتصفية</div>`);
     };
     q.oninput = draw; draw();
