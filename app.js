@@ -181,9 +181,12 @@ class Pane {
       const p = this.data[this.data.length - 1].close;
       this.series.applyOptions({ priceFormat: { type: 'price', precision: precisionFor(p), minMove: Math.pow(10, -precisionFor(p)) } });
       this.series.setData(this.data);
-      this.refreshAll();
+      /* v91: الشموع تترسم الأول، وحساب المؤشرات/SMC يتأجل فريم واحد بعد الرسم */
       this.chart.timeScale().applyOptions({ rightOffset: 8 });
-      const n = this.data.length; const fix = () => this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 120), to: n + 8 }); fix(); setTimeout(fix, 250);
+      const n = this.data.length; const fix = () => this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 120), to: n + 8 }); fix();
+      const post = () => { try { this.refreshAll(); } catch (e) {} try { fix(); } catch (e) {} };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(post, 0)); else post();
+      setTimeout(fix, 250);
       this.dead = false; this.errMsg = null; S.last[symKey(this.sym)] = p; this.startLive();
     } catch (e) {
       this.dead = true; this.raw = []; this.data = []; this.name = ''; this.cur = ''; this.errMsg = 'تعذر تحميل ' + this.sym.s + ' — البيانات غير متاحة هنا';

@@ -49,7 +49,7 @@ function aggC(cs, secs) {
 async function loadCandles(sym, tf, before) {
   if (sym.k === 'c') {
     const iv = (typeof AGR !== 'undefined' && AGR[tf]) || tf;
-    let q = `/api/v3/klines?symbol=${sym.s}&interval=${iv}&limit=1000`;
+    let q = `/api/v3/klines?symbol=${sym.s}&interval=${iv}&limit=${before ? 500 : (window.__SMC_FIRST || 500)}`;
     if (before) q += `&endTime=${before * 1000 - 1}`;
     const cs = parseK(await binGet(q));
     return { candles: AGR[tf] ? aggC(cs, TFS[tf]) : cs };
