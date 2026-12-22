@@ -33,8 +33,8 @@
       hd.ondblclick = () => { dpos = null; store.set('dbarPos', null); place(p); };
     }
     const hz = g('dbHz'), vt = g('dbVt');
-    if (hz) hz.onclick = () => { const a = d.pts; if (a.length >= 2 && !d.locked) { a[1].p = a[0].p; upd(); toast('النقطة الأولى ثابتة، والتانية اتحركت لنفس سعرها'); } };
-    if (vt) vt.onclick = () => { const a = d.pts; if (a.length >= 2 && !d.locked) { a[1].t = a[0].t; upd(); toast('النقطة الأولى ثابتة، والتانية اتحركت لنفس وقتها'); } };
+    if (hz) hz.onclick = () => { if (window.__smcAlign) { window.__smcAlign('h'); return; } const a = d.pts; if (a.length >= 2 && !d.locked) { a[1].p = a[0].p; upd(); toast('نقطة البداية ثابتة — نقطة النهاية اتحركت'); } };
+    if (vt) vt.onclick = () => { if (window.__smcAlign) { window.__smcAlign('v'); return; } const a = d.pts; if (a.length >= 2 && !d.locked) { a[1].t = a[0].t; upd(); toast('نقطة البداية ثابتة — نقطة النهاية اتحركت'); } };
     const dsB = g('dbDs'); if (dsB) dsB.onclick = () => { const cur = d.ds == null ? (d.dash ? 1 : 0) : d.ds; d.ds = (cur + 1) % 3; delete d.dash; dsB.textContent = ['—', '– –', '⋯'][d.ds]; upd(); };
     const wB = g('dbW'); if (wB) wB.onclick = () => { const WS = [1, 1.5, 2, 3, 4, 6], cur = d.w == null ? 1.5 : d.w; const i = WS.findIndex((x) => x >= cur); d.w = WS[(i + 1) % WS.length]; wB.textContent = d.w + 'px'; upd(); };
     const cc = g('dbCc'); if (cc) cc.oninput = () => { d.color = cc.value; cc.parentNode.style.borderBottomColor = cc.value; const c2 = $('#colorIn'); if (c2) c2.value = cc.value; upd(); };
