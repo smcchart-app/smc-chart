@@ -4,11 +4,14 @@
    + الأوردر بلوك المرتبط بكسر هيكل = قوي جدًا (12) + خطوط المدى الداخلي (6) + اتجاه الفريم الأعلى (9).
    علامات فقط، مش إشارات شراء/بيع. */
 (function () {
-  const DEF = { on: false, of: true, flip: true, sweep: true, range: true, htf: true };
+  const DEF = { on: false, of: true, flip: true, sweep: true, range: true, htf: true, span: 40 };
   S.mst = Object.assign({}, DEF, store.get('mst', {})); const saveMst = () => store.set('mst', S.mst);
 
   function computeMaster(c, o) {
     const n = c.length, out = { ofs: [], flips: [], sweeps: [] };
+    /* v90: كل منطقة ليها مدى أقصى (سبان) من شمعتها — مفيش منطقة ممدودة لآخر الشارت */
+    const SPAN = Math.max(10, Math.min(400, S.mst.span || 40));
+    const cap = (from, end) => Math.min(end == null ? n - 1 : end, from + SPAN);
     if (n < 30 || !o) return out;
     const A = SMC.atr(c);
     /* أوردر فلو من القمم/القيعان المعتمدة (درس 14) */
@@ -18,12 +21,12 @@
         const lows = L.filter((l) => l.idx <= e.from); if (!lows.length) continue; const low = lows[lows.length - 1];
         const highs = H.filter((h) => h.idx < low.idx); if (!highs.length) continue; const hi = highs[highs.length - 1];
         let end = n - 1, dead = false; for (let k = e.to + 1; k < n; k++) if (c[k].close < low.price) { end = k; dead = true; break; }
-        out.ofs.push({ dir: 1, top: hi.price, bottom: low.price, from: hi.idx, at: e.to, end, dead });
+        out.ofs.push({ dir: 1, top: hi.price, bottom: low.price, from: hi.idx, at: e.to, end: cap(hi.idx, end), dead });
       } else {
         const highs = H.filter((h) => h.idx <= e.from); if (!highs.length) continue; const hi = highs[highs.length - 1];
         const lows = L.filter((l) => l.idx < hi.idx); if (!lows.length) continue; const low = lows[lows.length - 1];
         let end = n - 1, dead = false; for (let k = e.to + 1; k < n; k++) if (c[k].close > hi.price) { end = k; dead = true; break; }
-        out.ofs.push({ dir: -1, top: hi.price, bottom: low.price, from: low.idx, at: e.to, end, dead });
+        out.ofs.push({ dir: -1, top: hi.price, bottom: low.price, from: low.idx, at: e.to, end: cap(low.idx, end), dead });
       }
     }
     out.ofs = [...out.ofs.filter((z) => z.dir === 1).slice(-2), ...out.ofs.filter((z) => z.dir === -1).slice(-2)];
@@ -34,13 +37,13 @@
       if (grabB || imbB) {
         let touched = -1; for (let k = i + 3; k < n; k++) if (c[k].low <= x.high) { touched = k; break; }
         if (touched > 0) { let viol = -1; for (let k = touched + 1; k < n; k++) { if (c[k].close < x.low) { viol = k; break; } if (c[k].close > x.high && c[k].low > x.high) {} }
-          if (viol > 0) { let end = n - 1; for (let k = viol + 1; k < n; k++) if (c[k].close > x.high) { end = k; break; } out.flips.push({ dir: -1, top: x.high, bottom: x.low, from: viol, zone: i, end }); } }
+          if (viol > 0) { let end = n - 1; for (let k = viol + 1; k < n; k++) if (c[k].close > x.high) { end = k; break; } out.flips.push({ dir: -1, top: x.high, bottom: x.low, from: viol, zone: i, end: cap(viol, end) }); } }
       }
       const grabS = x.high > p.high && x.close <= p.high && x.close >= p.low, imbS = c[i + 1].high < p.low || c[i + 2].high < x.low;
       if (grabS || imbS) {
         let touched = -1; for (let k = i + 3; k < n; k++) if (c[k].high >= x.low) { touched = k; break; }
         if (touched > 0) { let viol = -1; for (let k = touched + 1; k < n; k++) if (c[k].close > x.high) { viol = k; break; }
-          if (viol > 0) { let end = n - 1; for (let k = viol + 1; k < n; k++) if (c[k].close < x.low) { end = k; break; } out.flips.push({ dir: 1, top: x.high, bottom: x.low, from: viol, zone: i, end }); } }
+          if (viol > 0) { let end = n - 1; for (let k = viol + 1; k < n; k++) if (c[k].close < x.low) { end = k; break; } out.flips.push({ dir: 1, top: x.high, bottom: x.low, from: viol, zone: i, end: cap(viol, end) }); } }
       }
     }
     out.flips = [...out.flips.filter((z) => z.dir === 1).slice(-2), ...out.flips.filter((z) => z.dir === -1).slice(-2)];
@@ -48,13 +51,13 @@
     for (let i = 3; i < n - 2; i++) {
       for (let j = i - 1; j >= Math.max(1, i - 6); j--) {
         if (c[j].high > c[j - 1].high && c[j].high > c[j + 1].high && c[i].high > c[j].high && c[i].close < c[j].high) {
-          if (c[i + 2].high < c[i].low) { let end = n - 1, dead = false; for (let k = i + 3; k < n; k++) if (c[k].close > c[i].high) { end = k; dead = true; break; } if (!dead) out.sweeps.push({ dir: -1, idx: i, top: c[i].high, bottom: c[i].low, swept: c[j].high, jidx: j, end }); }
+          if (c[i + 2].high < c[i].low) { let end = n - 1, dead = false; for (let k = i + 3; k < n; k++) if (c[k].close > c[i].high) { end = k; dead = true; break; } if (!dead) out.sweeps.push({ dir: -1, idx: i, top: c[i].high, bottom: c[i].low, swept: c[j].high, jidx: j, end: cap(i, end) }); }
           break;
         }
       }
       for (let j = i - 1; j >= Math.max(1, i - 6); j--) {
         if (c[j].low < c[j - 1].low && c[j].low < c[j + 1].low && c[i].low < c[j].low && c[i].close > c[j].low) {
-          if (c[i + 2].low > c[i].high) { let end = n - 1, dead = false; for (let k = i + 3; k < n; k++) if (c[k].close < c[i].low) { end = k; dead = true; break; } if (!dead) out.sweeps.push({ dir: 1, idx: i, top: c[i].high, bottom: c[i].low, swept: c[j].low, jidx: j, end }); }
+          if (c[i + 2].low > c[i].high) { let end = n - 1, dead = false; for (let k = i + 3; k < n; k++) if (c[k].close < c[i].low) { end = k; dead = true; break; } if (!dead) out.sweeps.push({ dir: 1, idx: i, top: c[i].high, bottom: c[i].low, swept: c[j].low, jidx: j, end: cap(i, end) }); }
           break;
         }
       }
@@ -93,7 +96,7 @@
         ctx.setLineDash([]); }
       if (S.mst.htf && this._mstHtf != null) { const t = this._mstHtf, txt = 'الفريم الأعلى: ' + (t > 0 ? 'صاعد' : t < 0 ? 'هابط' : 'عرضي/غير واضح'); ctx.font = '600 10px sans-serif'; const w = ctx.measureText(txt).width + 12; ctx.fillStyle = 'rgba(19,23,34,.85)'; ctx.fillRect(6, 22, w, 18); ctx.fillStyle = t > 0 ? '#26a69a' : t < 0 ? '#ef5350' : '#b2b5be'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 12, 31); }
       /* تمييز الأوردر بلوك القوي جدًا (درس 12) */
-      if (m.strongObs && this.smc) for (const ob of this.smc.obs) { if (!m.strongObs.includes(ob.idx)) continue; const x1 = X(ob.idx), y1 = Y(ob.top), y2 = Y(ob.bottom); if (x1 == null || y1 == null) continue; ctx.strokeStyle = ob.dir > 0 ? '#26a69a' : '#ef5350'; ctx.lineWidth = 2; ctx.strokeRect(x1, y1, right - x1, y2 - y1); lab('قوي جدًا ★★', Math.max(x1 + 34, 34), Math.max(y1, y2) + 12, '#ffd54f', true); }
+      if (m.strongObs && this.smc) { const span = Math.max(10, Math.min(400, S.mst.span || 40)); for (const ob of this.smc.obs) { if (!m.strongObs.includes(ob.idx)) continue; const x1 = X(ob.idx), y1 = Y(ob.top), y2 = Y(ob.bottom); if (x1 == null || y1 == null) continue; const xe = Math.min(right, X(Math.min(this.data.length - 1, ob.idx + span)) == null ? right : X(Math.min(this.data.length - 1, ob.idx + span))); ctx.strokeStyle = ob.dir > 0 ? '#26a69a' : '#ef5350'; ctx.lineWidth = 2; ctx.strokeRect(x1, y1, Math.max(2, xe - x1), y2 - y1); lab('قوي جدًا ★★', Math.max(x1 + 34, 34), Math.max(y1, y2) + 12, '#ffd54f', true); } }
     }; }
 
   /* زرار التشغيل */
