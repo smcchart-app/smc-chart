@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CHoCH — تغيّر الهيكل وإشارات انعكاس الاتجاه | تعلّم SMC</title>
+<meta name="description" content="إزاي بيتكوّن CHoCH، ليه مش كل CHoCH معناه انعكاس، والفرق العملي بينه وبين BOS — بجدول مقارنة وخطوات.">
+<link rel="canonical" href="https://smc-chart-6oa.pages.dev/site/learn/choch.html">
+<meta name="theme-color" content="#0b0e14">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SMC Chart">
+<meta property="og:title" content="CHoCH — تغيّر الهيكل وإشارات انعكاس الاتجاه | تعلّم SMC">
+<meta property="og:description" content="إزاي بيتكوّن CHoCH، ليه مش كل CHoCH معناه انعكاس، والفرق العملي بينه وبين BOS — بجدول مقارنة وخطوات.">
+<meta property="og:url" content="https://smc-chart-6oa.pages.dev/site/learn/choch.html">
+<meta property="og:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ar_AR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CHoCH — تغيّر الهيكل وإشارات انعكاس الاتجاه | تعلّم SMC">
+<meta name="twitter:description" content="إزاي بيتكوّن CHoCH، ليه مش كل CHoCH معناه انعكاس، والفرق العملي بينه وبين BOS — بجدول مقارنة وخطوات.">
+<meta name="twitter:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
+<link rel="icon" type="image/svg+xml" href="../logo.svg">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="../index.html"><img class="logo" src="../logo.svg" alt="" width="28" height="28">SMCChart</a>
+  <button class="navtog" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="navlinks"><span></span><span></span><span></span></button>
+  <nav class="navlinks" id="navlinks">
+    <a href="../index.html">الرئيسية</a><a href="../features.html">الأدوات</a><a href="../indicators.html">المؤشرات</a><a href="../learn/index.html">تعلّم</a><a href="../download.html">التحميل</a><a href="../faq.html">الأسئلة</a><a href="../about.html">مين إحنا</a><a href="../privacy.html">الخصوصية</a>
+  </nav>
+  <a class="btn btn-primary btn-sm navdl" href="../download.html">تحميل APK</a>
+</header>
+<script>
+(function(){
+  var t=document.querySelector('.navtog'), h=document.querySelector('.nav'), n=document.getElementById('navlinks');
+  if(!t||!n) return;
+  t.addEventListener('click',function(){
+    var open=h.classList.toggle('open');
+    t.setAttribute('aria-expanded',open?'true':'false');
+  });
+  n.addEventListener('click',function(e){ if(e.target.tagName==='A'){h.classList.remove('open');t.setAttribute('aria-expanded','false');} });
+})();
+</script>
+<main>
+<section class="phead">
+  <p class="kicker">تعلّم SMC</p>
+  <h1>CHoCH — تغيّر الهيكل</h1>
+  <p class="lead">علامة تغيّر الاتجاه: إزاي CHoCH بيتكوّن، وليه مش كل CHoCH معناه انعكاس حقيقي.</p>
+</section>
+<article class="prose">
+
+<p>تغيّر الهيكل (Change of Character — CHoCH) هو أول إشارة إن الاتجاه الحالي ممكن يكون خلص. لو BOS معناه «الاتجاه مستمر»، CHoCH معناه «الاتجاه اتكسر لأول مرة».</p>
+
+<h2>إزاي بيتكوّن</h2>
+<p>خد مثال هيكل صاعد: قمم أعلى وقيعان أعلى. طول ما السعر بيكسر قمم جديدة، ده BOS صاعد. أول مرة السعر يكسر <b>آخر قاع</b> اللي كان بيحمي الاتجاه الصاعد — ده CHoCH. والعكس في الهيكل الهابط: أول كسر لآخر قمة هو CHoCH.</p>
+<p>الفرق الجوهري إن BOS بيكسر في اتجاه الحركة، وCHoCH بيكسر ضدها. عشان كده CHoCH دايمًا بيظهر في نهاية موجة، وبيعتبر أول تحذير مش تأكيد نهائي.</p>
+
+<h2>CHoCH مش انعكاس مضمون</h2>
+<p>ده أهم جزء في المقال. CHoCH بيقولك إن <em>السلوك</em> اتغيّر، مش إن السعر هيعكس فورًا. في حالات كتير CHoCH بيحصل جوه تصحيح، وبعدها الاتجاه الأصلي يكمل ويكسر قمة جديدة. عشان كده:</p>
+<ul class="ticks">
+  <li>CHoCH على فريم صغير جوه اتجاه قوي على الفريم الكبير = غالبًا تصحيح، مش انعكاس.</li>
+  <li>CHoCH بعد سحب سيولة واضحة + كسر هيكل على الفريم الأكبر = أقوى بكتير.</li>
+  <li>لازم تشوف رد الفعل: السعر رجع لمنطقة العرض/الطلب اللي بعد CHoCH ولا كسرها؟</li>
+</ul>
+
+<h2>الفرق العملي بين BOS وCHoCH</h2>
+<table class="cmp">
+  <thead><tr><th></th><th>BOS</th><th>CHoCH</th></tr></thead>
+  <tbody>
+    <tr><td>بيكسر إيه</td><td>قمة/قاع في اتجاه الحركة</td><td>آخر قاع/قمة حامية للاتجاه</td></tr>
+    <tr><td>المعنى</td><td>استمرار الاتجاه</td><td>احتمال تغيّر الاتجاه</td></tr>
+    <tr><td>قوة الإشارة</td><td>تأكيد</td><td>تحذير أولي</td></tr>
+    <tr><td>الخطوة التالية</td><td>دور على منطقة دخول مع الاتجاه</td><td>استنى تأكيد أو كسر هيكل تاني</td></tr>
+  </tbody>
+</table>
+
+<h2>إزاي تستخدمه في التطبيق</h2>
+<p>التطبيق بيعلّم CHoCH على الشارت بنفس طريقة BOS، فتقدر تشوف السلسلة كاملة: BOS صاعد، BOS صاعد، بعدين CHoCH، بعدين BOS هابط. السلسلة دي هي اللي بتحكي قصة السوق، مش علامة واحدة.</p>
+<p>جرّب كده: افتح رمز، اختار فريم، وشوف آخر ٣–٤ علامات. لو لقيت CHoCH بعد سلسلة BOS طويلة، ده وقت تراجع نفسك وتشوف <a href="order-block.html">Order Block</a> اللي اتبنى بعد الكسر، وهل فيه <a href="fvg.html">FVG</a> لسه مفتوح.</p>
+
+<h2>أخطاء شائعة</h2>
+<ul class="ticks">
+  <li>تعتبر كل CHoCH إشارة دخول عكس الاتجاه — ده أسرع طريق لخسارة متكررة.</li>
+  <li>تتجاهل الفريم الأكبر.</li>
+  <li>تحسب CHoCH على قاع صغير جوه موجة، مش على القاع اللي بيحمي الهيكل.</li>
+  <li>متستناش تأكيد، وتدخل قبل ما السعر يرجع يختبر المنطقة.</li>
+</ul>
+
+<h2>اقرأ كمان</h2>
+<ul class="ticks"><li><a href="bos.html">BOS — كسر الهيكل</a></li><li><a href="order-block.html">Order Block</a></li><li><a href="../learn/index.html">كل مفاهيم SMC</a></li></ul>
+<p class="disc">التطبيق أداة دراسة وتحليل فني فقط. مش نصيحة استثمارية ومش توصية شراء أو بيع، ومفيش أي وعد بنسبة نجاح أو ربح. البيانات من مصادر عامة: الكريبتو من Binance بأسعار لحظية تقريبًا، وأسهم/مؤشرات/ذهب من Yahoo بشكل غير رسمي، وأسعار الأسهم عند Yahoo متأخرة (١٥ دقيقة في الغالب للمستخدم المجاني، وبيختلف حسب السوق والمصدر) — التطبيق مش بيضيف تأخير من عنده، والتأخير اللي بتشوفه هو تأخير المصدر نفسه. قرار التداول ومسؤوليته على المستخدم وحده.</p>
+</article>
+<section class="cta">
+  <h2>ابدأ دلوقتي — مجانًا</h2>
+  <p>حمّل التطبيق، افتح الشارت، وابدأ تدرس حركة السوق بمناطق SMC ومكتبة 64 مؤشر. مفيش تسجيل ومفيش اشتراك.</p>
+  <div class="btnrow">
+    <a class="btn btn-primary" href="https://github.com/smcchart-app/smc-chart/releases/download/app-v2.3/smc-chart-2.3.apk">تحميل التطبيق (APK 2.3)</a>
+    <a class="btn btn-ghost" href="https://smc-chart-6oa.pages.dev/">افتح الشارت في المتصفح</a>
+  </div>
+  <p class="tiny">أندرويد 7.0 وأحدث · حوالي 215 كيلوبايت · مفيش تسجيل ولا اشتراك</p>
+</section></main>
+<footer class="foot">
+  <div class="fgrid">
+    <div>
+      <div class="brand"><img class="logo" src="../logo.svg" alt="" width="28" height="28">SMCChart</div>
+      <p class="mut">شارت عربي للتحليل الفني على أندرويد: مناطق SMC، مكتبة 64 مؤشر، ماسح أسواق، شات ذكي. مجاني وبدون تسجيل.</p>
+      <p class="mut"><a href="mailto:mohamed.elshahat.diab@gmail.com">mohamed.elshahat.diab@gmail.com</a></p>
+    </div>
+    <div>
+      <h4>المنتج</h4>
+      <a href="../index.html">الرئيسية</a>
+      <a href="../features.html">الأدوات</a>
+      <a href="../indicators.html">المؤشرات</a>
+      <a href="../download.html">التحميل</a>
+    </div>
+    <div>
+      <h4>الشرح</h4>
+      <a href="../learn/index.html">تعلّم SMC</a>
+      <a href="../index.html#concepts">مفاهيم SMC</a>
+      <a href="../faq.html">الأسئلة الشائعة</a>
+    </div>
+    <div>
+      <h4>الموقع</h4>
+      <a href="../about.html">مين إحنا</a>
+      <a href="../privacy.html">سياسة الخصوصية</a>
+      <a href="../download.html#android">التحميل والأذونات</a>
+    </div>
+    <div>
+      <h4>روابط</h4>
+      <a href="https://smc-chart-6oa.pages.dev/">افتح الشارت</a>
+      <a href="https://github.com/smcchart-app/smc-chart/releases/download/app-v2.3/smc-chart-2.3.apk">تحميل APK 2.3</a>
+      <a href="https://github.com/smcchart-app/smc-chart">GitHub</a>
+    </div>
+  </div>
+  <div class="fbot">
+    <span>© 2026 SMC Chart · الموقع v98 · التطبيق 2.3</span>
+    <span class="warn">أداة دراسة وتحليل فقط، مش نصيحة استثمارية. مفيش ضمان لأي نتيجة، وقرار التداول مسؤوليتك.</span>
+  </div>
+</footer>
+</body>
+</html>
