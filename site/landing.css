@@ -1,0 +1,131 @@
+/* SMC Chart — صفحة تعريفية. نفس هوية التطبيق: #131722 / #1e222d / #2a2e39 / #2962ff / #f7a600 */
+:root{
+  --bg:#131722; --panel:#1e222d; --line:#2a2e39; --tx:#d1d4dc; --mut:#8b93a7;
+  --acc:#2962ff; --ac2:#f7a600; --up:#26a69a; --dn:#ef5350;
+  --rad:14px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--bg);color:var(--tx);
+  font:15px/1.7 -apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit;text-decoration:none}
+h1,h2,h3{line-height:1.35;margin:0 0 .5rem}
+h1{font-size:clamp(26px,6.4vw,46px);letter-spacing:-.5px}
+h2{font-size:clamp(20px,4.4vw,30px)}
+h3{font-size:17px}
+p{margin:0 0 .8rem}
+b{color:#fff}
+
+/* شريط علوي */
+.nav{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;
+  padding:10px 16px;background:rgba(19,23,34,.92);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);
+}
+.brand{font-weight:800;font-size:18px;letter-spacing:-.3px}
+.brand span{color:var(--acc)}
+.navlinks{display:none;gap:18px;margin-inline-start:auto;font-size:14px;color:var(--mut)}
+.navlinks a:hover{color:#fff}
+.btn-sm{margin-inline-start:auto;padding:8px 14px;font-size:13px}
+@media(min-width:820px){.navlinks{display:flex}.btn-sm{margin-inline-start:0}}
+
+/* أزرار */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:13px 20px;border-radius:12px;font-weight:700;font-size:15px;
+  border:1px solid transparent;transition:transform .12s ease,filter .12s ease;
+}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:linear-gradient(180deg,#3a72ff,#2962ff);color:#fff;box-shadow:0 8px 22px rgba(41,98,255,.28)}
+.btn-primary:hover{filter:brightness(1.07)}
+.btn-ghost{background:var(--panel);border-color:var(--line);color:var(--tx)}
+.btn-ghost:hover{border-color:#3a4050}
+
+/* هيرو */
+.hero{display:grid;gap:22px;padding:26px 16px 10px;align-items:center}
+.eyebrow{color:var(--ac2);font-size:13px;font-weight:700;margin:0 0 6px}
+.lead{color:#b9bfcc;font-size:16px}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 10px}
+.tiny{color:var(--mut);font-size:12px;margin:0}
+.hero-shot{margin:0 auto;max-width:330px;width:100%}
+.hero-shot img{border-radius:26px;border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.55)}
+@media(min-width:900px){
+  .hero{grid-template-columns:1.1fr .9fr;padding:56px 32px 34px;max-width:1180px;margin:0 auto}
+  .hero-shot{max-width:340px}
+}
+
+/* أقسام */
+.sec{max-width:1180px;margin:0 auto;padding:38px 16px}
+.sub{color:var(--mut);margin-top:-4px}
+.grid{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:620px){.grid{grid-template-columns:1fr 1fr}}
+@media(min-width:980px){.grid{grid-template-columns:repeat(4,1fr)}.grid.three{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--rad);padding:16px}
+.card h3{color:#fff}
+.card p{margin:0;color:#b9bfcc;font-size:14px}
+
+/* خطوات */
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:var(--rad);padding:14px 16px 14px 16px;position:relative;padding-inline-start:52px}
+.steps li::before{
+  content:counter(s);position:absolute;inset-inline-start:14px;top:14px;
+  width:26px;height:26px;border-radius:50%;background:rgba(41,98,255,.18);
+  color:#9db9ff;font-weight:800;display:grid;place-items:center;font-size:13px;
+  border:1px solid rgba(41,98,255,.45);
+}
+.steps b{display:block;color:#fff}
+.steps span{color:#b9bfcc;font-size:14px}
+@media(min-width:820px){.steps{grid-template-columns:1fr 1fr}}
+
+/* مفاهيم SMC */
+.concepts{display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:620px){.concepts{grid-template-columns:1fr 1fr}}
+@media(min-width:980px){.concepts{grid-template-columns:repeat(3,1fr)}}
+.concept{background:var(--panel);border:1px solid var(--line);border-radius:var(--rad);overflow:hidden}
+.concept h3{margin:12px 14px 6px;color:#fff}
+.concept p{margin:0 14px 16px;color:#b9bfcc;font-size:14px}
+.shot.zoom{
+  height:190px;background-image:url(shots/chart.png);background-repeat:no-repeat;
+  background-size:200%;border-bottom:1px solid var(--line);
+  filter:saturate(1.05);
+}
+.disclaimer{
+  margin-top:14px;background:rgba(247,166,0,.08);border:1px solid rgba(247,166,0,.35);
+  color:#ffd08a;border-radius:12px;padding:12px 14px;font-size:14px;
+}
+
+/* جدول المؤشرات */
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--rad);background:var(--panel)}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:520px}
+th,td{text-align:right;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#232838;color:#fff;font-weight:700;font-size:13px}
+tbody tr:last-child td{border-bottom:0}
+td:first-child{color:#fff;white-space:nowrap;font-weight:600}
+
+/* جاليري */
+.gallery{display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:760px){.gallery{grid-template-columns:repeat(3,1fr)}}
+.gallery figure{margin:0}
+.gallery img{border-radius:20px;border:1px solid var(--line);box-shadow:0 16px 40px rgba(0,0,0,.45)}
+.gallery figcaption{color:var(--mut);font-size:13px;margin-top:8px}
+
+/* أسئلة */
+.faq details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.faq summary{cursor:pointer;font-weight:700;color:#fff}
+.faq summary::marker{color:var(--acc)}
+.faq details p{margin:10px 0 0;color:#b9bfcc;font-size:14px}
+
+/* فوتر */
+.foot{border-top:1px solid var(--line);background:#0f131c;margin-top:24px}
+.foot-in{max-width:1180px;margin:0 auto;padding:22px 16px 8px;display:grid;gap:14px}
+.foot-in b{font-size:16px}
+.foot-in p{color:var(--mut);font-size:13px;margin:6px 0 0}
+.foot-links{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:#b9bfcc}
+.foot-links a:hover{color:#fff}
+.ver{max-width:1180px;margin:0 auto;padding:0 16px 26px;color:var(--mut);font-size:12px}
+.badge{background:#232838;border:1px solid var(--line);border-radius:6px;padding:1px 7px;color:#d1d4dc}
+@media(min-width:760px){.foot-in{grid-template-columns:1.4fr 1fr;align-items:start}}
