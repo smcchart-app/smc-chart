@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>أدوات SMC Chart — رسم، مناطق SMC، ماسح، شات ذكي | شارت عربي</title>
+<meta name="description" content="شرح كل أدوات تطبيق SMC Chart: خطوط وقنوات وفيبوناتشي وأنماط، مناطق BOS/CHoCH وOrder Blocks وFVG والسيولة، أداة الصفقة، الماسح، والشات الذكي — بصور حقيقية.">
+<link rel="canonical" href="https://smc-chart-6oa.pages.dev/site/features.html">
+<meta name="theme-color" content="#0b0e14">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SMC Chart">
+<meta property="og:title" content="أدوات SMC Chart — رسم، مناطق SMC، ماسح، شات ذكي | شارت عربي">
+<meta property="og:description" content="شرح كل أدوات تطبيق SMC Chart: خطوط وقنوات وفيبوناتشي وأنماط، مناطق BOS/CHoCH وOrder Blocks وFVG والسيولة، أداة الصفقة، الماسح، والشات الذكي — بصور حقيقية.">
+<meta property="og:url" content="https://smc-chart-6oa.pages.dev/site/features.html">
+<meta property="og:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ar_AR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="أدوات SMC Chart — رسم، مناطق SMC، ماسح، شات ذكي | شارت عربي">
+<meta name="twitter:description" content="شرح كل أدوات تطبيق SMC Chart: خطوط وقنوات وفيبوناتشي وأنماط، مناطق BOS/CHoCH وOrder Blocks وFVG والسيولة، أداة الصفقة، الماسح، والشات الذكي — بصور حقيقية.">
+<meta name="twitter:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="index.html"><img class="logo" src="logo.svg" alt="" width="28" height="28">SMCChart</a>
+  <button class="navtog" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="navlinks"><span></span><span></span><span></span></button>
+  <nav class="navlinks" id="navlinks">
+    <a href="index.html">الرئيسية</a><a href="features.html" class=cur>الأدوات</a><a href="indicators.html">المؤشرات</a><a href="learn/index.html">تعلّم</a><a href="download.html">التحميل</a><a href="faq.html">الأسئلة</a><a href="about.html">مين إحنا</a><a href="privacy.html">الخصوصية</a>
+  </nav>
+  <a class="btn btn-primary btn-sm navdl" href="download.html">تحميل APK</a>
+</header>
+<script>
+(function(){
+  var t=document.querySelector('.navtog'), h=document.querySelector('.nav'), n=document.getElementById('navlinks');
+  if(!t||!n) return;
+  t.addEventListener('click',function(){
+    var open=h.classList.toggle('open');
+    t.setAttribute('aria-expanded',open?'true':'false');
+  });
+  n.addEventListener('click',function(e){ if(e.target.tagName==='A'){h.classList.remove('open');t.setAttribute('aria-expanded','false');} });
+})();
+</script>
+<main>
+<section class="phead">
+  <h1>الأدوات</h1>
+  <p class="lead">كل أداة في التطبيق، إيه هي، وإزاي تستخدمها — بصور حقيقية من النسخة v99.</p>
+</section>
+
+<section class="sec" id="draw">
+  <h2>الرسم والتحليل</h2>
+  <p>أدوات الرسم في قائمة جانبية بتفتح بضغطة، وكل أداة بتتثبت على الشارت وتفضل موجودة لما تقفل وتفتح. الألوان والسُمك بيتعدّلوا من نفس القائمة.</p>
+  <div class="toolgrid">
+    <article><h3>خطوط</h3><p>خط اتجاه (Trend Line) من قاع لقمة أو العكس، خط أفقي عند سعر معيّن، خط عمودي للحظة زمنية، وسهم لتوضيح الحركة المتوقعة.</p><img class="shot" src="shots/tool-lines.png" alt="أدوات الخطوط مفتوحة في التطبيق" width="760" height="497" loading="lazy" decoding="async"></article>
+    <article><h3>قنوات</h3><p>قناة موازية بين خطين لتحديد حدود الحركة، وPitchfork لتحديد محاور السعر. الاتنين بيتسحبوا على الشارت ويتظبطوا بالماوس أو بالإصبع.</p><img class="shot" src="shots/tool-channels.png" alt="أدوات القنوات وPitchfork في التطبيق" width="760" height="497" loading="lazy" decoding="async"></article>
+    <article><h3>فيبوناتشي</h3><p>تصحيح وامتداد: بتحدد القمة والقاع والأداة ترسم المستويات (0.382 / 0.5 / 0.618 وغيرها).</p><img class="shot" src="shots/tool-fib.png" alt="أدوات فيبوناتشي للتصحيح والامتداد" width="760" height="497" loading="lazy" decoding="async"></article>
+    <article><h3>أشكال</h3><p>مستطيل لتحديد منطقة، ودائرة، وأشكال هندسية تانية لتوضيح مناطق الاهتمام.</p><img class="shot" src="shots/tool-shapes.png" alt="أدوات الأشكال على الشارت" width="760" height="497" loading="lazy" decoding="async"></article>
+    <article><h3>أنماط</h3><p>مثلث، علم، رأس وكتفين، وXABCD — الأخير بيرقّم النقاط A B C D تلقائيًا وتقدر تعدّل مكانها. وفيه VWAP كأداة سعرية.</p><img class="shot" src="shots/tool-patterns.png" alt="أنماط المثلث والعلم ورأس وكتفين وXABCD" width="760" height="497" loading="lazy" decoding="async"></article>
+    <article><h3>نص وتنبيه</h3><p>تحط ملاحظة أو سعر تنبيه على الشارت عند مستوى معيّن.</p><img class="shot" src="shots/tool-text.png" alt="أداة النص والتنبيه على الشارت" width="760" height="497" loading="lazy" decoding="async"></article>
+  </div>
+</section>
+
+<section class="sec" id="smc">
+  <h2>مناطق SMC</h2>
+  <p>دي اللي بتميّز التطبيق: الهيكل السعري بيتحسب تلقائي وبيترسم على الشارت، وتقدر تطفيه وتشغّله في أي وقت.</p>
+  <div class="grid4">
+    <div class="card"><h3>BOS / CHoCH</h3><p>كسر الهيكل واستمرار الاتجاه، أو تغيّر الاتجاه — معلّمين على الشارت.</p></div>
+    <div class="card"><h3>Order Blocks</h3><p>المناطق اللي خرجت منها الحركة القوية، وبيرجع لها السعر.</p></div>
+    <div class="card"><h3>FVG</h3><p>الفجوات السعرية اللي بتتكوّن من الحركة السريعة.</p></div>
+    <div class="card"><h3>السيولة</h3><p>مناطق وقف الخسارة المتكدّسة فوق القمم وتحت القيعان.</p></div>
+    <div class="card"><h3>Premium / Discount</h3><p>تقسيم المدى لنص علوي غالي ونص سفلي رخيص.</p></div>
+    <div class="card"><h3>ZigZag / Fractals</h3><p>تحديد القمم والقيعان المتتالية بشكل موضوعي بدل التقدير بالعين.</p></div>
+  </div>
+  <div class="two"><img class="shot" src="shots/shot-bos.png" alt="BOS و CHoCH على الشارت" width="760" height="470" loading="lazy" decoding="async"><img class="shot" src="shots/shot-ob.png" alt="Order Blocks على الشارت" width="760" height="470" loading="lazy" decoding="async"></div>
+  <div class="two"><img class="shot" src="shots/shot-pd.png" alt="Premium / Discount على الشارت" width="760" height="470" loading="lazy" decoding="async"><img class="shot" src="shots/shot-fvg.png" alt="FVG على الشارت" width="760" height="470" loading="lazy" decoding="async"></div>
+</section>
+
+<section class="sec" id="trade">
+  <h2>أداة الصفقة (Long / Short)</h2>
+  <p>بتحدد الدخول والوقف والهدف على الشارت، والأداة بتحسب لك الفرق بالنقاط والنسبة وحجم المركز على رأس المال اللي تكتبه. الحساب للدراسة والتخطيط — التطبيق مش بينفّذ صفقات ولا بيتصل بأي حساب تداول.</p>
+  <div class="bigshot"><img class="shot" src="shots/tool-trade.png" alt="أداة الصفقة Long/Short مفتوحة في القائمة" width="760" height="497" loading="lazy" decoding="async"></div>
+</section>
+
+<section class="sec" id="scan">
+  <h2>الماسح والمفضلة</h2>
+  <p>الماسح بيمسح قائمة رموز مرة واحدة على الفريم اللي تختاره ويرتّب النتائج حسب الشروط اللي تفعّلها. المفضلة (⭐) بتخليك تحتفظ بالرموز اللي بتتابعها، وبتتسجل على الجهاز نفسه.</p>
+  <div class="bigshot"><img class="shot" src="shots/scanner.png" alt="الماسح مفتوح في التطبيق مع اختيار السوق والفريم" width="760" height="497" loading="lazy" decoding="async"></div>
+</section>
+
+<section class="sec" id="ai">
+  <h2>الشات الذكي</h2>
+  <p>تسأل عن اللي على الشارت (الرمز، الفريم، المؤشرات، مناطق SMC) وتاخد قراءة منظمة بالعربي. الشات مش بيدي توصيات ولا وعود، وبيقولك لو في بيانات ناقصة.</p>
+  <div class="bigshot"><img class="shot" src="shots/ai-chat.png" alt="مساعد الشارت (الشات الذكي) مفتوح داخل التطبيق" width="760" height="497" loading="lazy" decoding="async"></div>
+</section>
+
+<section class="sec">
+  <h2>المراقبة والتنبيهات</h2>
+  <p>تقدر تحدد شروط على الرمز (سعر، مؤشر، أو حالة منطقة) وتتابعها من قائمة المراقبة جوه التطبيق. من 2.4 التنبيهات بتظهر كإشعارات أندرويد أصلية، لكنها بتوصل والتطبيق شغال — مفيش مراقبة في الخلفية ولا إشعارات من سيرفر خارجي.</p>
+</section>
+<section class="cta">
+  <h2>ابدأ دلوقتي — مجانًا</h2>
+  <p>حمّل التطبيق، افتح الشارت، وابدأ تدرس حركة السوق بمناطق SMC ومكتبة 64 مؤشر. مفيش تسجيل ومفيش اشتراك.</p>
+  <div class="btnrow">
+    <a class="btn btn-primary" href="https://github.com/smcchart-app/smc-chart/releases/download/app-v2.4/smc-chart-2.4.apk">تحميل التطبيق (APK 2.4)</a>
+    <a class="btn btn-ghost" href="https://smc-chart-6oa.pages.dev/">افتح الشارت في المتصفح</a>
+  </div>
+  <p class="tiny">أندرويد 7.0 وأحدث · حوالي 317 كيلوبايت · مفيش تسجيل ولا اشتراك</p>
+</section>
+<p class="disc">التطبيق أداة دراسة وتحليل فني فقط. مش نصيحة استثمارية ومش توصية شراء أو بيع، ومفيش أي وعد بنسبة نجاح أو ربح. البيانات من مصادر عامة: الكريبتو من Binance بأسعار لحظية تقريبًا، وأسهم/مؤشرات/ذهب من Yahoo بشكل غير رسمي، وأسعار الأسهم عند Yahoo متأخرة (١٥ دقيقة في الغالب للمستخدم المجاني، وبيختلف حسب السوق والمصدر) — التطبيق مش بيضيف تأخير من عنده، والتأخير اللي بتشوفه هو تأخير المصدر نفسه. قرار التداول ومسؤوليته على المستخدم وحده.</p></main>
+<footer class="foot">
+  <div class="fgrid">
+    <div>
+      <div class="brand"><img class="logo" src="logo.svg" alt="" width="28" height="28">SMCChart</div>
+      <p class="mut">شارت عربي للتحليل الفني على أندرويد: مناطق SMC، مكتبة 64 مؤشر، ماسح أسواق، شات ذكي. مجاني وبدون تسجيل.</p>
+      <p class="mut"><a href="mailto:mohamed.elshahat.diab@gmail.com">mohamed.elshahat.diab@gmail.com</a></p>
+    </div>
+    <div>
+      <h4>المنتج</h4>
+      <a href="index.html">الرئيسية</a>
+      <a href="features.html">الأدوات</a>
+      <a href="indicators.html">المؤشرات</a>
+      <a href="download.html">التحميل</a>
+    </div>
+    <div>
+      <h4>الشرح</h4>
+      <a href="learn/index.html">تعلّم SMC</a>
+      <a href="index.html#concepts">مفاهيم SMC</a>
+      <a href="faq.html">الأسئلة الشائعة</a>
+    </div>
+    <div>
+      <h4>الموقع</h4>
+      <a href="about.html">مين إحنا</a>
+      <a href="privacy.html">سياسة الخصوصية</a>
+      <a href="download.html#android">التحميل والأذونات</a>
+    </div>
+    <div>
+      <h4>روابط</h4>
+      <a href="https://smc-chart-6oa.pages.dev/">افتح الشارت</a>
+      <a href="https://github.com/smcchart-app/smc-chart/releases/download/app-v2.4/smc-chart-2.4.apk">تحميل APK 2.4</a>
+      <a href="https://github.com/smcchart-app/smc-chart">GitHub</a>
+    </div>
+  </div>
+  <div class="fbot">
+    <span>© 2026 SMC Chart · الموقع v99 · التطبيق 2.4</span>
+    <span class="warn">أداة دراسة وتحليل فقط، مش نصيحة استثمارية. مفيش ضمان لأي نتيجة، وقرار التداول مسؤوليتك.</span>
+  </div>
+</footer>
+</body>
+</html>
