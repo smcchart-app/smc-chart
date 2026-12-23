@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المؤشرات — 64 مؤشر في تطبيق SMC Chart | شارت عربي</title>
+<meta name="description" content="قائمة كاملة بـ 64 مؤشر داخل تطبيق SMC Chart بوصف سطرين لكل مؤشر: متوسطات، زخم، تقلب، حجم وسيولة، وهيكل سوق — مقسّمة بتبويبات.">
+<link rel="canonical" href="https://smc-chart-6oa.pages.dev/site/indicators.html">
+<meta name="theme-color" content="#0b0e14">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SMC Chart">
+<meta property="og:title" content="المؤشرات — 64 مؤشر في تطبيق SMC Chart | شارت عربي">
+<meta property="og:description" content="قائمة كاملة بـ 64 مؤشر داخل تطبيق SMC Chart بوصف سطرين لكل مؤشر: متوسطات، زخم، تقلب، حجم وسيولة، وهيكل سوق — مقسّمة بتبويبات.">
+<meta property="og:url" content="https://smc-chart-6oa.pages.dev/site/indicators.html">
+<meta property="og:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ar_AR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="المؤشرات — 64 مؤشر في تطبيق SMC Chart | شارت عربي">
+<meta name="twitter:description" content="قائمة كاملة بـ 64 مؤشر داخل تطبيق SMC Chart بوصف سطرين لكل مؤشر: متوسطات، زخم، تقلب، حجم وسيولة، وهيكل سوق — مقسّمة بتبويبات.">
+<meta name="twitter:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="index.html"><img class="logo" src="logo.svg" alt="" width="28" height="28">SMCChart</a>
+  <button class="navtog" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="navlinks"><span></span><span></span><span></span></button>
+  <nav class="navlinks" id="navlinks">
+    <a href="index.html">الرئيسية</a><a href="features.html">الأدوات</a><a href="indicators.html" class=cur>المؤشرات</a><a href="learn/index.html">تعلّم</a><a href="download.html">التحميل</a><a href="faq.html">الأسئلة</a><a href="about.html">مين إحنا</a><a href="privacy.html">الخصوصية</a>
+  </nav>
+  <a class="btn btn-primary btn-sm navdl" href="download.html">تحميل APK</a>
+</header>
+<script>
+(function(){
+  var t=document.querySelector('.navtog'), h=document.querySelector('.nav'), n=document.getElementById('navlinks');
+  if(!t||!n) return;
+  t.addEventListener('click',function(){
+    var open=h.classList.toggle('open');
+    t.setAttribute('aria-expanded',open?'true':'false');
+  });
+  n.addEventListener('click',function(e){ if(e.target.tagName==='A'){h.classList.remove('open');t.setAttribute('aria-expanded','false');} });
+})();
+</script>
+<main>
+<section class="phead">
+  <h1>المؤشرات — 64 مؤشر جوه التطبيق</h1>
+  <p class="lead">كل مؤشر بوصف سطرين: بيعمل إيه وبيتفيد في إيه. مفيش إضافات خارجية ومفيش تحميل إضافي.</p>
+</section>
+<section class="sec">
+  <div class="indsearch">
+    <input id="indq" type="search" placeholder="ابحث في الـ64 مؤشر… (RSI، حجم، قناة، تقاطع)" aria-label="بحث في المؤشرات" autocomplete="off">
+    <span class="tiny" id="indcount">64 مؤشر</span>
+  </div>
+  <div class="tabs"><button class="tab on" data-t="trend">الاتجاه والتقلب</button><button class="tab" data-t="ma">المتوسطات</button><button class="tab" data-t="mom">الزخم</button><button class="tab" data-t="vol">الحجم والسيولة</button><button class="tab" data-t="struct">الهيكل والقياس</button></div>
+  <div class="tabp on" id="p-trend">
+  <table class="indtable"><thead><tr><th>المؤشر</th><th>الوصف</th></tr></thead><tbody><tr><td><b>Parabolic SAR</b></td><td>نقاط تحت السعر في الاتجاه الصاعد وفوقه في الهابط. لما تنقلب بتعتبر إشارة تغيّر حركة، وبتُستخدم كوقف متحرك.</td></tr><tr><td><b>Keltner Channel</b></td><td>قناة حول متوسط أسي بعرض محسوب من ATR. السعر غالبًا بيتحرك جواها، والخروج منها بيوضّح قوة الحركة.</td></tr><tr><td><b>Donchian Channel</b></td><td>أعلى قمة وأدنى قاع خلال فترة محددة. بتوريك حدود المدى، وكسر الحد بيتعتبر اختراق.</td></tr><tr><td><b>Pivot Points (كلاسيك، يوم سابق)</b></td><td>مستويات محسوبة من بيانات اليوم السابق (PP ودعوم ومقاومات). بتُستخدم كمناطق اهتمام لليوم الحالي.</td></tr><tr><td><b>Fibonacci Retracement (تلقائي)</b></td><td>بيرسم مستويات التصحيح تلقائيًا على آخر موجة، من غير ما تحدد القمة والقاع بإيدك.</td></tr><tr><td><b>Linear Regression Channel</b></td><td>خط انحدار على المتوسط مع انحرافات فوقه وتحته. بيوصف اتجاه الحركة ومدى تشتتها.</td></tr><tr><td><b>Supertrend متكيف (تقريب من عندي)</b></td><td>نسخة بتعدّل المضاعف حسب تقلب السوق بدل رقم ثابت. النسخة دي تقريب حسابي وموضّح عليها كده.</td></tr><tr><td><b>ADX / DMI</b></td><td>ADX بيقيس قوة الاتجاه (مش اتجاهه)، و+DI/−DI بيوضّحوا مين المسيطر — صاعد ولا هابط.</td></tr><tr><td><b>Aroon</b></td><td>بيقيس عدد الشموع من آخر قمة وآخر قاع، فيوضّح إذا كان الاتجاه لسه جديد ولا بيضعف.</td></tr><tr><td><b>Aroon Oscillator</b></td><td>الفرق بين Aroon Up وAroon Down — رقم واحد بيوضّح مين المسيطر.</td></tr><tr><td><b>Supertrend</b></td><td>خط وقف متحرك بيتبع الاتجاه ويعكس لما السعر يخترقه. بسيط وواضح على الشارت.</td></tr><tr><td><b>Chandelier Exit (وقف متتبع)</b></td><td>وقف متتبع محسوب من أعلى قمة أو أدنى قاع مع ATR، بيحمي الربح في الترند.</td></tr><tr><td><b>Ichimoku (خطوط)</b></td><td>خمسة خطوط بتحدد الاتجاه والدعم والمقاومة والزخم في نظرة واحدة.</td></tr><tr><td><b>Alligator (خطوط)</b></td><td>ثلاثة متوسطات منعّمة بفترات مختلفة؛ تعشّقهم = سوق عرض، تباعدهم = ترند.</td></tr><tr><td><b>Vortex (VI+ / VI−)</b></td><td>مؤشرين بيقيسوا حركة الاتجاه؛ تقاطعهما بيوضّح بداية اتجاه جديد.</td></tr><tr><td><b>Mass Index</b></td><td>بيقيس اتساع المدى؛ الرقم العالي معناه انضغاط تقلب محتمل يعقبه حركة.</td></tr></tbody></table>
+</div><div class="tabp" id="p-ma">
+  <table class="indtable"><thead><tr><th>المؤشر</th><th>الوصف</th></tr></thead><tbody><tr><td><b>تقاطع المتوسطات (Golden / Death)</b></td><td>بيعلّم تقاطع متوسطين على الشارت: تقاطع سريع فوق بطيء (Golden) أو تحته (Death)، مع تلوين المتوسطين وتنبيه بصري عند التقاطع.</td></tr><tr><td><b>WMA (متوسط مرجح)</b></td><td>متوسط بيدي وزن أكبر للشموع الأحدث، فبيتفاعل أسرع من المتوسط البسيط.</td></tr><tr><td><b>HMA (متوسط هال)</b></td><td>متوسط سريع ولسانه أقل من المتوسطات العادية، بيقلل التأخير مع تقليل الضوضاء.</td></tr><tr><td><b>DEMA (متوسط أسي مزدوج)</b></td><td>متوسط أسي محسوب مرتين لتقليل التأخير مع الحفاظ على النعومة.</td></tr><tr><td><b>TEMA (متوسط أسي ثلاثي)</b></td><td>نسخة أسرع من DEMA، مناسبة للاتجاهات السريعة.</td></tr><tr><td><b>VWMA (متوسط مرجح بالحجم)</b></td><td>متوسط بيوزن كل شمعة بحجمها، فالشموع اللي فيها تداول حقيقي بتأثر أكتر.</td></tr><tr><td><b>SMMA / RMA (متوسط منعم)</b></td><td>متوسط تنعيم مستخدم جوه RSI وATR، بيتحرك ببطء وثبات.</td></tr><tr><td><b>KAMA (متوسط كوفمان المتكيف)</b></td><td>متوسط بيبطأ في العرض ويسرع في الترند، بيتكيّف مع حالة السوق.</td></tr><tr><td><b>McGinley Dynamic</b></td><td>متوسط بيعدّل سرعته حسب بُعد السعر عنه، لتقليل التذبذب الزائف.</td></tr><tr><td><b>ALMA (متوسط أرنو ليجو)</b></td><td>متوسط بوزن غاوسي، بيدّي نعومة عالية مع تأخير أقل.</td></tr><tr><td><b>EMA Ribbon (شريط متوسطات)</b></td><td>مجموعة متوسطات أسية جنب بعض؛ تباعدها وتقاربها بيوضّح قوة الاتجاه أو ضعفه.</td></tr><tr><td><b>Bollinger %B</b></td><td>موقع السعر جوه الباندات كنسبة: 1 عند الحد العلوي و0 عند السفلي.</td></tr></tbody></table>
+</div><div class="tabp" id="p-mom">
+  <table class="indtable"><thead><tr><th>المؤشر</th><th>الوصف</th></tr></thead><tbody><tr><td><b>RSI مع دايفرجنس</b></td><td>RSI مع كشف الدايفرجنس: لما السعر يعمل قمة أعلى والمؤشر قمة أقل (أو العكس).</td></tr><tr><td><b>Stochastic RSI</b></td><td>ستوكاستيك مطبّق على RSI نفسه، فبيتحرك أسرع ويوضّح التشبع في مدى قصير.</td></tr><tr><td><b>CCI</b></td><td>مؤشر زخم بيقيس انحراف السعر عن متوسطه، وبيتستخدم لتحديد مناطق تشبع وخروج عن المدى الطبيعي.</td></tr><tr><td><b>Williams %R</b></td><td>بيحدد موقع الإغلاق جوه مدى الفترة. قريب من 0 يعني قوة شراء، وقريب من −100 يعني قوة بيع.</td></tr><tr><td><b>Awesome Oscillator</b></td><td>الفرق بين متوسطين لسعر الوسط (5 و34). بيوضّح الزخم العام وقوته.</td></tr><tr><td><b>TRIX</b></td><td>معدل تغير متوسط أسي ثلاثي. بيقلل الضوضاء وبيوضّح اتجاه الزخم على المدى الأطول.</td></tr><tr><td><b>Elder Ray (Bull/Bear Power)</b></td><td>بيقيس قوة المشترين والبائعين من علاقة السعر بالمتوسط الأسي — مين بيدفع السعر لفوق أو لتحت.</td></tr><tr><td><b>Momentum (الزخم)</b></td><td>فرق السعر عن سعره قبل فترة. رقم بسيط بيوضّح سرعة الحركة.</td></tr><tr><td><b>ROC (معدل التغير %)</b></td><td>نسبة التغير المئوية خلال فترة — أسهل في المقارنة بين رموز مختلفة.</td></tr><tr><td><b>CMO (زخم شاندي)</b></td><td>نسخة من RSI بتركز على الزخم الصافي، بتتحرك بين −100 و+100.</td></tr><tr><td><b>TSI (القوة الحقيقية)</b></td><td>متوسط مزدوج لتغير السعر، بيقلل الضوضاء ويوضّح الاتجاه.</td></tr><tr><td><b>PPO (السعر النسبي %)</b></td><td>زي MACD لكن بنسبة مئوية، فبيسمح بمقارنة رموز بأسعار مختلفة.</td></tr><tr><td><b>Accelerator (AC)</b></td><td>بيوضّح تسارع أو تباطؤ الزخم قبل ما السعر يعكس.</td></tr><tr><td><b>Ultimate Oscillator</b></td><td>بيجمع 3 فترات مختلفة في رقم واحد لتقليل الإشارات الكاذبة.</td></tr><tr><td><b>Fisher Transform</b></td><td>بيحوّل السعر لتوزيع أقرب للطبيعي، فبيخلي القمم والقيعان أوضح.</td></tr><tr><td><b>Coppock Curve</b></td><td>مؤشر زخم طويل المدى، أصله للأسهم وبيُستخدم لتحديد بداية صعود.</td></tr><tr><td><b>KST (Know Sure Thing)</b></td><td>مزيج مرجّح من معدلات تغير مختلفة، بيوضّح الاتجاه على مدى أطول.</td></tr><tr><td><b>Squeeze Momentum</b></td><td>بيرصد فترة انضغاط التقلب (Bollinger جوه Keltner) والزخم اللي بعدها.</td></tr></tbody></table>
+</div><div class="tabp" id="p-vol">
+  <table class="indtable"><thead><tr><th>المؤشر</th><th>الوصف</th></tr></thead><tbody><tr><td><b>OBV</b></td><td>تجميع الحجم على أساس اتجاه الإغلاق. بيرصد لو الحجم بيتجمّع مع الصعود ولا بيتوزّع.</td></tr><tr><td><b>MFI</b></td><td>RSI لكن على الحجم بدل السعر — بيقيس ضغط الشراء والبيع بالفلوس مش بالشموع.</td></tr><tr><td><b>Chaikin Money Flow</b></td><td>بيوزن الحجم بموقع الإغلاق جوه الشمعة، وبيوضّح ضغط الشراء أو البيع على فترة.</td></tr><tr><td><b>Accumulation / Distribution</b></td><td>خط بيجمع الحجم حسب موقع الإغلاق. لو بيتحرك عكس السعر، ده تباعد يستاهل المتابعة.</td></tr><tr><td><b>Force Index</b></td><td>بيجمع فرق السعر مع الحجم في رقم واحد، لتقدير قوة الحركة الحقيقية.</td></tr><tr><td><b>Ease of Movement (نسخة مُطبَّعة)</b></td><td>بيقيس سهولة حركة السعر بالنسبة للحجم. حركة كبيرة بحجم قليل = سهولة عالية.</td></tr><tr><td><b>RVOL (الحجم النسبي)</b></td><td>حجم الشمعة الحالية مقارنة بمتوسط الحجم في نفس الوقت من الجلسات السابقة. بيوضّح لو في نشاط غير عادي.</td></tr><tr><td><b>Cumulative Volume Delta</b></td><td>تراكم فرق الحجم بين الشراء والبيع (تقديري من الشموع) لتوضيح مين المسيطر.</td></tr><tr><td><b>Volume Flow VFI (تقريب)</b></td><td>مؤشر حجم بيوزن الحركة السعرية بالنسبة للحجم. النسخة دي تقريب وموضّح عليها.</td></tr><tr><td><b>Volume Profile (المدى الظاهر)</b></td><td>توزيع الحجم على مستويات السعر داخل المدى الظاهر، لتحديد المناطق اللي اتداول فيها أكتر.</td></tr><tr><td><b>PVT (حجم اتجاه السعر)</b></td><td>زي OBV لكن بيستخدم نسبة التغير بدل الإشارة، فبيتعامل مع الحركات الصغيرة بدقة أكبر.</td></tr><tr><td><b>Session VWAP + باندات</b></td><td>متوسط مرجح بالحجم من بداية الجلسة مع باندات حوله، لمعرفة متوسط تكلفة التداول.</td></tr></tbody></table>
+</div><div class="tabp" id="p-struct">
+  <table class="indtable"><thead><tr><th>المؤشر</th><th>الوصف</th></tr></thead><tbody><tr><td><b>ZigZag (قمم وقيعان)</b></td><td>بيربط القمم والقيعان المهمة بخط، وبيستخدم كأساس لكشف الهيكل والأنماط.</td></tr><tr><td><b>Fractals (فركتال)</b></td><td>علامات على القمم والقيعان المحلية (5 شموع) لتحديد نقاط الهيكل الصغيرة.</td></tr><tr><td><b>StdDev (انحراف معياري)</b></td><td>مقياس تشتت السعر حول المتوسط — أساس حسابات التقلب والباندات.</td></tr><tr><td><b>HV (تقلب تاريخي %)</b></td><td>التقلب الفعلي المحسوب من الإغلاقات، بيتحول لنسبة سنوية للمقارنة.</td></tr><tr><td><b>BBW (عرض بولنجر)</b></td><td>عرض البولنجر نفسه؛ ضيق يعني هدوء وتجميع، واتساع يعني تقلب وحركة.</td></tr><tr><td><b>استراتيجيتي (Trend Filter Pro v2)</b></td><td>فلتر اتجاه بيجمع شروط متوسطات وزخم في حالة واحدة: صاعد، هابط، أو محايد. الإعدادات محفوظة عندك ومش بتتغير لوحدها.</td></tr></tbody></table>
+</div>
+  <p class="tiny">إجمالي المؤشرات في المكتبة: 64. بعض المؤشرات نسخ تقريبية وموضّح عليها داخل التطبيق بكلمة «تقريب».</p>
+</section>
+<section class="sec">
+  <h2>مؤشرات مدمجة في الشارت (خارج الـ 64)</h2>
+  <p class="lead">دي مؤشرات بتتفتح من شريط المؤشرات فوق الشارت مباشرة، ومنفصلة عن مكتبة الـ 64 — يعني التطبيق فيه أكتر من 64 مؤشر إجمالًا.</p>
+  <div class="grid4">
+    <div class="card"><h3>RSI</h3><p>مؤشر زخم بفترة 14 افتراضيًا، بيتفتح في بانل تحت الشارت.</p></div>
+    <div class="card"><h3>MACD</h3><p>12 / 26 / 9 افتراضيًا: خط MACD وخط الإشارة والهيستوجرام.</p></div>
+    <div class="card"><h3>Stochastic</h3><p>ستوكاستيك بمناطق التشبع، بيتفتح من نفس الشريط.</p></div>
+    <div class="card"><h3>ATR</h3><p>متوسط المدى الحقيقي — مقياس التقلب المستخدم في حسابات الوقف.</p></div>
+    <div class="card"><h3>الفوليوم</h3><p>أعمدة الحجم تحت الشارت، مع تلوين حسب اتجاه الشمعة.</p></div>
+    <div class="card"><h3>EMA</h3><p>متوسط أسي بيتضاف على الشارت نفسه (EMA 50 افتراضيًا في الأمثلة).</p></div>
+  </div>
+</section>
+<section class="sec">
+<script>
+document.querySelectorAll('.tab').forEach(function(b){b.addEventListener('click',function(){
+  document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('on')});
+  document.querySelectorAll('.tabp').forEach(function(x){x.classList.remove('on')});
+  b.classList.add('on');document.getElementById('p-'+b.dataset.t).classList.add('on');
+})});
+</script>
+<section class="cta">
+  <h2>ابدأ دلوقتي — مجانًا</h2>
+  <p>حمّل التطبيق، افتح الشارت، وابدأ تدرس حركة السوق بمناطق SMC ومكتبة 64 مؤشر. مفيش تسجيل ومفيش اشتراك.</p>
+  <div class="btnrow">
+    <a class="btn btn-primary" href="https://github.com/smcchart-app/smc-chart/releases/download/app-v2.4/smc-chart-2.4.apk">تحميل التطبيق (APK 2.4)</a>
+    <a class="btn btn-ghost" href="https://smc-chart-6oa.pages.dev/">افتح الشارت في المتصفح</a>
+  </div>
+  <p class="tiny">أندرويد 7.0 وأحدث · حوالي 317 كيلوبايت · مفيش تسجيل ولا اشتراك</p>
+</section>
+<p class="disc">التطبيق أداة دراسة وتحليل فني فقط. مش نصيحة استثمارية ومش توصية شراء أو بيع، ومفيش أي وعد بنسبة نجاح أو ربح. البيانات من مصادر عامة: الكريبتو من Binance بأسعار لحظية تقريبًا، وأسهم/مؤشرات/ذهب من Yahoo بشكل غير رسمي، وأسعار الأسهم عند Yahoo متأخرة (١٥ دقيقة في الغالب للمستخدم المجاني، وبيختلف حسب السوق والمصدر) — التطبيق مش بيضيف تأخير من عنده، والتأخير اللي بتشوفه هو تأخير المصدر نفسه. قرار التداول ومسؤوليته على المستخدم وحده.</p><script>
+(function(){
+  var q=document.getElementById('indq'); if(!q) return;
+  var rows=[].slice.call(document.querySelectorAll('.indtable tbody tr'));
+  var panels=[].slice.call(document.querySelectorAll('.tabp'));
+  var tabsEl=document.querySelector('.tabs');
+  var cnt=document.getElementById('indcount');
+  function run(){
+    var v=(q.value||'').trim().toLowerCase(), n=0;
+    rows.forEach(function(r){
+      var hit=!v||r.textContent.toLowerCase().indexOf(v)>-1;
+      r.style.display=hit?'':'none'; if(hit) n++;
+    });
+    if(v){
+      panels.forEach(function(pn){pn.style.display='';pn.classList.add('on');});
+      if(tabsEl) tabsEl.style.display='none';
+    } else {
+      panels.forEach(function(pn,i){pn.style.display='';pn.classList.toggle('on',i===0);});
+      document.querySelectorAll('.tab').forEach(function(b,i){b.classList.toggle('on',i===0);});
+      if(tabsEl) tabsEl.style.display='';
+    }
+    if(cnt) cnt.textContent = v ? (n+' نتيجة') : '64 مؤشر';
+  }
+  q.addEventListener('input',run);
+})();
+</script></main>
+<footer class="foot">
+  <div class="fgrid">
+    <div>
+      <div class="brand"><img class="logo" src="logo.svg" alt="" width="28" height="28">SMCChart</div>
+      <p class="mut">شارت عربي للتحليل الفني على أندرويد: مناطق SMC، مكتبة 64 مؤشر، ماسح أسواق، شات ذكي. مجاني وبدون تسجيل.</p>
+      <p class="mut"><a href="mailto:mohamed.elshahat.diab@gmail.com">mohamed.elshahat.diab@gmail.com</a></p>
+    </div>
+    <div>
+      <h4>المنتج</h4>
+      <a href="index.html">الرئيسية</a>
+      <a href="features.html">الأدوات</a>
+      <a href="indicators.html">المؤشرات</a>
+      <a href="download.html">التحميل</a>
+    </div>
+    <div>
+      <h4>الشرح</h4>
+      <a href="learn/index.html">تعلّم SMC</a>
+      <a href="index.html#concepts">مفاهيم SMC</a>
+      <a href="faq.html">الأسئلة الشائعة</a>
+    </div>
+    <div>
+      <h4>الموقع</h4>
+      <a href="about.html">مين إحنا</a>
+      <a href="privacy.html">سياسة الخصوصية</a>
+      <a href="download.html#android">التحميل والأذونات</a>
+    </div>
+    <div>
+      <h4>روابط</h4>
+      <a href="https://smc-chart-6oa.pages.dev/">افتح الشارت</a>
+      <a href="https://github.com/smcchart-app/smc-chart/releases/download/app-v2.4/smc-chart-2.4.apk">تحميل APK 2.4</a>
+      <a href="https://github.com/smcchart-app/smc-chart">GitHub</a>
+    </div>
+  </div>
+  <div class="fbot">
+    <span>© 2026 SMC Chart · الموقع v99 · التطبيق 2.4</span>
+    <span class="warn">أداة دراسة وتحليل فقط، مش نصيحة استثمارية. مفيش ضمان لأي نتيجة، وقرار التداول مسؤوليتك.</span>
+  </div>
+</footer>
+</body>
+</html>
