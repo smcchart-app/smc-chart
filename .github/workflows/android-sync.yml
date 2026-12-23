@@ -1,0 +1,24 @@
+name: android-sync
+on:
+  push:
+    paths:
+      - '.github/workflows/android-sync.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild android/ from android-src.zip
+        run: |
+          set -e
+          git config user.name "smcchart-app"
+          git config user.email "smcchart-app@users.noreply.github.com"
+          rm -rf android
+          unzip -q android-src.zip -d .
+          rm -f android-src.zip
+          rm -f .github/workflows/android-sync.yml
+          git add -A android .github android-src.zip
+          git commit -m "android: مشروع البناء النهائي (مجلد نضيف من android-src.zip)"
+          git push
