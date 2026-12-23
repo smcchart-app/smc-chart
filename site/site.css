@@ -168,3 +168,27 @@ th{color:var(--mut);font-weight:600;background:#0f141d}
     backdrop-filter:blur(10px)}
   .hero .btnrow .btn{width:auto;flex:1 1 0;padding:12px 8px;font-size:13.5px;min-height:44px}
 }
+
+/* logo */
+.brand .logo{width:28px;height:28px;border-radius:8px;flex:none}
+
+/* hero canvas */
+.hero-shot canvas{width:100%;height:auto;border-radius:14px;border:1px solid var(--line2);
+  box-shadow:0 24px 60px rgba(0,0,0,.5);background:#0a0e14;display:block}
+
+/* learn */
+.learn-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}
+.learn-card{position:relative;display:block}
+.learn-card.soon{opacity:.55}
+.learn-card .badge{display:inline-block;margin-top:10px;font-size:12px;color:var(--acc);
+  border:1px solid var(--line2);border-radius:999px;padding:3px 10px}
+.learn-card.soon .badge{color:var(--mut)}
+.prose{max-width:74ch;margin:0 auto;padding:8px 0 0}
+.prose h2{margin-top:34px;font-size:clamp(19px,2.4vw,24px)}
+.prose p{color:#c8cfda;font-size:16.5px}
+.prose li{color:#c8cfda}
+.prose .steps li{font-size:15.5px}
+.prose table{margin:16px 0}
+.prose .ticks li{margin-bottom:10px}
+@media(max-width:960px){.learn-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:620px){.learn-grid{grid-template-columns:1fr}.prose p{font-size:16px}}
