@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BOS — كسر الهيكل بشرح مبسّط | تعلّم SMC بالعربي</title>
+<meta name="description" content="إيه معنى كسر الهيكل (BOS) في SMC، إزاي تحدده على الشارت بخطوات، الفرق بين الكسر الحقيقي والكاذب، والأخطاء الشائعة.">
+<link rel="canonical" href="https://smc-chart-6oa.pages.dev/site/learn/bos.html">
+<meta name="theme-color" content="#0b0e14">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SMC Chart">
+<meta property="og:title" content="BOS — كسر الهيكل بشرح مبسّط | تعلّم SMC بالعربي">
+<meta property="og:description" content="إيه معنى كسر الهيكل (BOS) في SMC، إزاي تحدده على الشارت بخطوات، الفرق بين الكسر الحقيقي والكاذب، والأخطاء الشائعة.">
+<meta property="og:url" content="https://smc-chart-6oa.pages.dev/site/learn/bos.html">
+<meta property="og:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ar_AR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="BOS — كسر الهيكل بشرح مبسّط | تعلّم SMC بالعربي">
+<meta name="twitter:description" content="إيه معنى كسر الهيكل (BOS) في SMC، إزاي تحدده على الشارت بخطوات، الفرق بين الكسر الحقيقي والكاذب، والأخطاء الشائعة.">
+<meta name="twitter:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
+<link rel="icon" type="image/svg+xml" href="../logo.svg">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="../index.html"><img class="logo" src="../logo.svg" alt="" width="28" height="28">SMCChart</a>
+  <button class="navtog" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="navlinks"><span></span><span></span><span></span></button>
+  <nav class="navlinks" id="navlinks">
+    <a href="../index.html">الرئيسية</a><a href="../features.html">الأدوات</a><a href="../indicators.html">المؤشرات</a><a href="../learn/index.html">تعلّم</a><a href="../download.html">التحميل</a><a href="../faq.html">الأسئلة</a><a href="../about.html">مين إحنا</a><a href="../privacy.html">الخصوصية</a>
+  </nav>
+  <a class="btn btn-primary btn-sm navdl" href="../download.html">تحميل APK</a>
+</header>
+<script>
+(function(){
+  var t=document.querySelector('.navtog'), h=document.querySelector('.nav'), n=document.getElementById('navlinks');
+  if(!t||!n) return;
+  t.addEventListener('click',function(){
+    var open=h.classList.toggle('open');
+    t.setAttribute('aria-expanded',open?'true':'false');
+  });
+  n.addEventListener('click',function(e){ if(e.target.tagName==='A'){h.classList.remove('open');t.setAttribute('aria-expanded','false');} });
+})();
+</script>
+<main>
+<section class="phead">
+  <p class="kicker">تعلّم SMC</p>
+  <h1>BOS — كسر الهيكل</h1>
+  <p class="lead">إيه معنى كسر الهيكل، إزاي تحدده صح، وإيه اللي بيفرق بينه وبين الكسر الكاذب.</p>
+</section>
+<article class="prose">
+
+<p>كسر الهيكل (Break of Structure — BOS) هو أبسط فكرة في SMC وأهمها: السعر لما يكسر آخر قمة أو آخر قاع في اتجاهه الحالي. الفكرة مش اختراع جديد، هي نفس فكرة «القمم والقيعان المتصاعدة» في التحليل الكلاسيكي، لكن SMC بيحوّلها لقاعدة قابلة للتطبيق على أي فريم بدل تقدير بالعين.</p>
+
+<h2>إزاي تحدد الهيكل على الشارت</h2>
+<p>قبل ما تدوّر على BOS، لازم تكون محدد الهيكل الحالي. الطريقة العملية:</p>
+<ol class="steps">
+  <li>اختار فريم واحد وابدأ منه (الفريم اللي بتتداول عليه، مش الأصغر).</li>
+  <li>علّم آخر قمة مهمة وآخر قاع مهم. «مهم» يعني القمة أو القاع اللي بعده السعر عمل حركة واضحة، مش قمة صغيرة وسط ضوضاء.</li>
+  <li>لو السعر بيعمل قمم أعلى وقيعان أعلى، الهيكل صاعد. لو قمم أدنى وقيعان أدنى، الهيكل هابط.</li>
+  <li>لو السعر كسر القمة الأخيرة في هيكل صاعد، ده BOS صاعد. ولو كسر القاع الأخير في هيكل هابط، ده BOS هابط.</li>
+</ol>
+
+<h2>الكسر الحقيقي والكسر الكاذب</h2>
+<p>أغلب أخطاء المبتدئين هنا: أي شمعة تقفل فوق القمة بتتحسب BOS، وبعدها السعر يرجع وينزل. الفرق بين الكسر الحقيقي والكاذب مش في الشمعة نفسها، لكن في السياق:</p>
+<ul class="ticks">
+  <li><b>الإغلاق مش الفتيل:</b> فتيل طويل فوق القمة ورجوع سريع غالبًا اختبار وسحب سيولة، مش كسر.</li>
+  <li><b>السياق:</b> BOS في اتجاه الفريم الأكبر أقوى بكتير من BOS ضد الاتجاه.</li>
+  <li><b>الحركة اللي بعده:</b> الكسر الحقيقي عادةً بيسيب منطقة (Order Block أو FVG) السعر بيرجع لها بعدين.</li>
+  <li><b>السيولة:</b> لو الكسر حصل عند منطقة سيولة واضحة فوق القمم، احتمال الكسر الكاذب بيزيد.</li>
+</ul>
+
+<h2>BOS وباقي المفاهيم</h2>
+<p>BOS مش بيعمل لوحده. لما يتحقق كسر، بتدور على المنطقة اللي حرّكت السعر — دي الـ<a href="order-block.html">Order Block</a>. ولو الحركة كانت سريعة جدًا وسابت فراغ، ده الـ<a href="fvg.html">FVG</a>. ولما الهيكل يتغيّر عكس الاتجاه، ده مش BOS، ده <a href="choch.html">CHoCH</a>.</p>
+
+<h2>أخطاء شائعة</h2>
+<ul class="ticks">
+  <li>تحسب BOS على فريم صغير وتنسى الفريم الأكبر رايح عكسك.</li>
+  <li>تعتمد على فتيل بدل إغلاق.</li>
+  <li>تعتبر كل قمة «مهمة» — الهيكل بيبقى مليان خطوط ومفيش معلومة.</li>
+  <li>تدخل فورًا عند الكسر من غير ما تستنى رجوع السعر للمنطقة.</li>
+</ul>
+
+<h2>قائمة تحقّق سريعة</h2>
+<ul class="ticks">
+  <li>الفريم الأكبر موافق؟</li>
+  <li>الكسر بإغلاق واضح ولا فتيل؟</li>
+  <li>في منطقة (OB/FVG) اتكوّنت بعد الكسر؟</li>
+  <li>الكسر ده عند سيولة معروفة؟ لو أيوه، خد حذرك من الكسر الكاذب.</li>
+</ul>
+<p>التطبيق بيرسم BOS تلقائي على الشارت، وتقدر تقارن رسمه برسمك — وده أسرع طريقة تتعلم بيها: تشوف هو علّم فين وإنت كنت هتعلّم فين.</p>
+
+<h2>اقرأ كمان</h2>
+<ul class="ticks"><li><a href="choch.html">CHoCH — تغيّر الهيكل</a></li><li><a href="order-block.html">Order Block</a></li><li><a href="../learn/index.html">كل مفاهيم SMC</a></li></ul>
+<p class="disc">التطبيق أداة دراسة وتحليل فني فقط. مش نصيحة استثمارية ومش توصية شراء أو بيع، ومفيش أي وعد بنسبة نجاح أو ربح. البيانات من مصادر عامة: الكريبتو من Binance بأسعار لحظية تقريبًا، وأسهم/مؤشرات/ذهب من Yahoo بشكل غير رسمي، وأسعار الأسهم عند Yahoo متأخرة (١٥ دقيقة في الغالب للمستخدم المجاني، وبيختلف حسب السوق والمصدر) — التطبيق مش بيضيف تأخير من عنده، والتأخير اللي بتشوفه هو تأخير المصدر نفسه. قرار التداول ومسؤوليته على المستخدم وحده.</p>
+</article>
+<section class="cta">
+  <h2>ابدأ دلوقتي — مجانًا</h2>
+  <p>حمّل التطبيق، افتح الشارت، وابدأ تدرس حركة السوق بمناطق SMC ومكتبة 64 مؤشر. مفيش تسجيل ومفيش اشتراك.</p>
+  <div class="btnrow">
+    <a class="btn btn-primary" href="https://github.com/smcchart-app/smc-chart/releases/download/app-v2.4/smc-chart-2.4.apk">تحميل التطبيق (APK 2.4)</a>
+    <a class="btn btn-ghost" href="https://smc-chart-6oa.pages.dev/">افتح الشارت في المتصفح</a>
+  </div>
+  <p class="tiny">أندرويد 7.0 وأحدث · حوالي 317 كيلوبايت · مفيش تسجيل ولا اشتراك</p>
+</section></main>
+<footer class="foot">
+  <div class="fgrid">
+    <div>
+      <div class="brand"><img class="logo" src="../logo.svg" alt="" width="28" height="28">SMCChart</div>
+      <p class="mut">شارت عربي للتحليل الفني على أندرويد: مناطق SMC، مكتبة 64 مؤشر، ماسح أسواق، شات ذكي. مجاني وبدون تسجيل.</p>
+      <p class="mut"><a href="mailto:mohamed.elshahat.diab@gmail.com">mohamed.elshahat.diab@gmail.com</a></p>
+    </div>
+    <div>
+      <h4>المنتج</h4>
+      <a href="../index.html">الرئيسية</a>
+      <a href="../features.html">الأدوات</a>
+      <a href="../indicators.html">المؤشرات</a>
+      <a href="../download.html">التحميل</a>
+    </div>
+    <div>
+      <h4>الشرح</h4>
+      <a href="../learn/index.html">تعلّم SMC</a>
+      <a href="../index.html#concepts">مفاهيم SMC</a>
+      <a href="../faq.html">الأسئلة الشائعة</a>
+    </div>
+    <div>
+      <h4>الموقع</h4>
+      <a href="../about.html">مين إحنا</a>
+      <a href="../privacy.html">سياسة الخصوصية</a>
+      <a href="../download.html#android">التحميل والأذونات</a>
+    </div>
+    <div>
+      <h4>روابط</h4>
+      <a href="https://smc-chart-6oa.pages.dev/">افتح الشارت</a>
+      <a href="https://github.com/smcchart-app/smc-chart/releases/download/app-v2.4/smc-chart-2.4.apk">تحميل APK 2.4</a>
+      <a href="https://github.com/smcchart-app/smc-chart">GitHub</a>
+    </div>
+  </div>
+  <div class="fbot">
+    <span>© 2026 SMC Chart · الموقع v99 · التطبيق 2.4</span>
+    <span class="warn">أداة دراسة وتحليل فقط، مش نصيحة استثمارية. مفيش ضمان لأي نتيجة، وقرار التداول مسؤوليتك.</span>
+  </div>
+</footer>
+</body>
+</html>
