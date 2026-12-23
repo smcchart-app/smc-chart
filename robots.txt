@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /_worker.js
+
+Sitemap: https://smc-chart-6oa.pages.dev/sitemap.xml
