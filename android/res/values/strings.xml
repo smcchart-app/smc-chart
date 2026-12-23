@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SMC Chart</string>
+    <string name="splash_tag">تحليل ودراسة · مش نصيحة</string>
+    <string name="share_title">مشاركة صورة الشارت</string>
+</resources>
