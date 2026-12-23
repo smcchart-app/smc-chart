@@ -1,4 +1,4 @@
-const V='smcc-v93';const SHELL=['./','index.html','style.css','lib.js','smc.js','app.js','market-status.js','ind2.js','ind2ui.js','ind3.js','ind4.js','lightweight-charts.js','upd.js','manifest.webmanifest','icon-192.png'];
+const V='smcc-v94';const SHELL=['./','index.html','style.css','lib.js','smc.js','app.js','market-status.js','ind2.js','ind2ui.js','ind3.js','ind4.js','lightweight-charts.js','upd.js','manifest.webmanifest','icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then((c)=>Promise.all(SHELL.map((u)=>fetch(u,{cache:'no-cache'}).then((r)=>{if(!r.ok)throw new Error('fetch '+u);return c.put(u,r)})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()).then(()=>self.clients.matchAll().then((cs)=>cs.forEach((c)=>c.postMessage({type:'smcc-version',v:V})))))});
 /* v53: منع الكاش القديم نهائياً على الموبايل — صفحات التنقل network-first بلا HTTP cache،

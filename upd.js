@@ -1,6 +1,6 @@
 /* رقم الإصدار الظاهر في الفوتر + تحديث تلقائي مرة واحدة لما توصل نسخة جديدة من الـ Service Worker */
 (function () {
-  const VER = 'smcc-v93';
+  const VER = 'smcc-v94';
   window.__SMCC_V = VER;
   function showVer() {
     const f = document.getElementById('foot'); if (!f || f._ver) return; f._ver = 1;
