@@ -1,0 +1,344 @@
+package com.smcchart.app;
+
+import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.Base64;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.HashMap;
+import java.util.Map;
+
+public class MainActivity extends Activity {
+    private static final String HOST = "app.local";
+    private static final String START_URL = "https://app.local/index.html";
+    private static final String PROXY = "https://smc-chart-6oa.pages.dev";
+    private static final String CHANNEL_ID = "smc_price_alerts";
+    private static final int REQ_NOTIF = 1001;
+
+    private WebView web;
+    private NotificationManager nm;
+    private int notifId = 2000;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        createChannel();
+        askNotifPermission();
+
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setTextZoom(100);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        String ua = s.getUserAgentString();
+        if (ua != null && ua.indexOf("SMCChartApp") < 0) s.setUserAgentString(ua + " SMCChartApp/2.4");
+
+        web.setBackgroundColor(0xFF131722);
+        web.addJavascriptInterface(new Bridge(), "SMCApp");
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new Client());
+        setContentView(web, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.loadUrl(START_URL);
+    }
+
+    /* ---------- الأيقونة والإشعارات ---------- */
+
+    private void createChannel() {
+        if (Build.VERSION.SDK_INT < 26 || nm == null) return;
+        NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "تنبيهات الأسعار", NotificationManager.IMPORTANCE_HIGH);
+        ch.setDescription("تنبيهات أسعار الشارت");
+        ch.enableVibration(true);
+        nm.createNotificationChannel(ch);
+    }
+
+    private void askNotifPermission() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) return;
+        requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, REQ_NOTIF);
+    }
+
+    private boolean canNotify() {
+        if (Build.VERSION.SDK_INT < 33) return true;
+        return checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void post(String title, String body) {
+        try {
+            if (!canNotify() || nm == null) return;
+            Intent i = new Intent(this, MainActivity.class);
+            i.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pi = PendingIntent.getActivity(this, 0, i, flags);
+
+            Notification.Builder nb = (Build.VERSION.SDK_INT >= 26)
+                    ? new Notification.Builder(this, CHANNEL_ID)
+                    : new Notification.Builder(this);
+            String t = (title == null || title.length() == 0) ? "SMC Chart" : title;
+            String m = (body == null) ? "" : body;
+            nb.setSmallIcon(R.drawable.ic_stat_notify)
+              .setContentTitle(t)
+              .setContentText(m)
+              .setStyle(new Notification.BigTextStyle().bigText(m))
+              .setAutoCancel(true)
+              .setContentIntent(pi)
+              .setColor(0xFF2962FF);
+            if (Build.VERSION.SDK_INT < 26) nb.setPriority(Notification.PRIORITY_HIGH);
+            nm.notify(notifId++, nb.build());
+        } catch (Throwable t) {
+            /* لو الإشعار فشل ما نكسرش الصفحة */
+        }
+    }
+
+    /* ---------- المشاركة الأصلية ---------- */
+
+    private File writeShare(String dataUrl, String name) {
+        try {
+            if (dataUrl == null) return null;
+            int c = dataUrl.indexOf(',');
+            if (c < 0) return null;
+            byte[] bytes = Base64.decode(dataUrl.substring(c + 1), Base64.DEFAULT);
+            String safe = (name == null || name.length() == 0) ? "smc-chart.png" : name.replaceAll("[^A-Za-z0-9._-]", "_");
+            if (safe.length() > 90) safe = safe.substring(safe.length() - 90);
+            if (!safe.toLowerCase().endsWith(".png")) safe = safe + ".png";
+            File dir = new File(getCacheDir(), "share");
+            if (!dir.exists()) dir.mkdirs();
+            File[] old = dir.listFiles();
+            if (old != null) {
+                for (int k = 0; k < old.length; k++) if (old[k].isFile()) old[k].delete();
+            }
+            File f = new File(dir, safe);
+            FileOutputStream out = new FileOutputStream(f);
+            out.write(bytes);
+            out.flush();
+            out.close();
+            return f;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private void share(final String dataUrl, final String name) {
+        final File f = writeShare(dataUrl, name);
+        if (f == null) {
+            toastUi("تعذر تجهيز الصورة");
+            return;
+        }
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    Uri u = Uri.parse("content://" + ShareProvider.AUTHORITY + "/share/" + Uri.encode(f.getName()));
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("image/png");
+                    send.putExtra(Intent.EXTRA_STREAM, u);
+                    send.putExtra(Intent.EXTRA_SUBJECT, "SMC Chart");
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    Intent ch = Intent.createChooser(send, getString(R.string.share_title));
+                    startActivity(ch);
+                } catch (Throwable t) {
+                    toastUi("مفيش تطبيق يشارك");
+                }
+            }
+        });
+    }
+
+    private void toastUi(final String m) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try { Toast.makeText(MainActivity.this, m, Toast.LENGTH_SHORT).show(); } catch (Throwable t) {}
+            }
+        });
+    }
+
+    /* ---------- الشات الذكي: POST لوسيط Cloudflare ---------- */
+
+    private String postJson(String url, String body) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setRequestMethod("POST");
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(25000);
+            c.setDoOutput(true);
+            c.setRequestProperty("content-type", "application/json");
+            byte[] out = (body == null ? "{}" : body).getBytes("UTF-8");
+            c.setFixedLengthStreamingMode(out.length);
+            OutputStream os = c.getOutputStream();
+            os.write(out);
+            os.flush();
+            os.close();
+            int code = c.getResponseCode();
+            InputStream in = (code >= 400) ? c.getErrorStream() : c.getInputStream();
+            String txt = (in == null) ? "" : readText(in);
+            if (txt == null || txt.length() == 0) return "{\"error\":\"app_net\"}";
+            return txt;
+        } catch (Throwable t) {
+            return "{\"error\":\"app_net\"}";
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /* ---------- التخزين المحلي + الوسيط ---------- */
+
+    private static String readText(InputStream in) throws Exception {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+        in.close();
+        return new String(bos.toByteArray(), "UTF-8");
+    }
+
+    private static byte[] readBytes(InputStream in) throws Exception {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+        in.close();
+        return bos.toByteArray();
+    }
+
+    private static String mimeOf(String name) {
+        String n = name.toLowerCase();
+        if (n.endsWith(".html")) return "text/html";
+        if (n.endsWith(".js")) return "application/javascript";
+        if (n.endsWith(".css")) return "text/css";
+        if (n.endsWith(".json") || n.endsWith(".webmanifest")) return "application/json";
+        if (n.endsWith(".png")) return "image/png";
+        if (n.endsWith(".svg")) return "image/svg+xml";
+        if (n.endsWith(".ico")) return "image/x-icon";
+        if (n.endsWith(".txt") || n.endsWith(".xml")) return "text/plain";
+        return "application/octet-stream";
+    }
+
+    private WebResourceResponse asset(String path) {
+        Map<String, String> h = new HashMap<String, String>();
+        h.put("Cache-Control", "no-store");
+        try {
+            String name = path.equals("/native.js") ? "native.js"
+                    : (path.equals("/") || path.length() == 0) ? "site/index.html"
+                    : "site" + path;
+            InputStream in = getAssets().open(name);
+            byte[] data = readBytes(in);
+            String mime = mimeOf(name);
+            if (name.equals("site/index.html")) {
+                String html = new String(data, "UTF-8");
+                String inject = "<script src=\"native.js\"></script>";
+                int at = html.indexOf("</head>");
+                if (at >= 0) html = html.substring(0, at) + inject + html.substring(at);
+                else html = inject + html;
+                data = html.getBytes("UTF-8");
+            }
+            String enc = (mime.startsWith("text/") || mime.indexOf("javascript") >= 0 || mime.indexOf("json") >= 0) ? "utf-8" : null;
+            return new WebResourceResponse(mime, enc, 200, "OK", h, new ByteArrayInputStream(data));
+        } catch (Throwable t) {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
+        }
+    }
+
+    private WebResourceResponse proxy(String pathAndQuery) {
+        Map<String, String> h = new HashMap<String, String>();
+        h.put("Cache-Control", "no-store");
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(PROXY + pathAndQuery).openConnection();
+            c.setRequestMethod("GET");
+            c.setConnectTimeout(9000);
+            c.setReadTimeout(20000);
+            int code = c.getResponseCode();
+            InputStream in = (code >= 400) ? c.getErrorStream() : c.getInputStream();
+            byte[] data = (in == null) ? new byte[0] : readBytes(in);
+            String ct = c.getContentType();
+            if (ct == null || ct.length() == 0) ct = "application/json";
+            return new WebResourceResponse(ct, "utf-8", code, "OK", h, new ByteArrayInputStream(data));
+        } catch (Throwable t) {
+            byte[] body = "{\"error\":\"app_net\"}".getBytes();
+            return new WebResourceResponse("application/json", "utf-8", 504, "Gateway Timeout", h, new ByteArrayInputStream(body));
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /* ---------- الجسر بين الصفحة وأندرويد ---------- */
+
+    public class Bridge {
+        @JavascriptInterface public void notify(String title, String body) { post(title, body); }
+        @JavascriptInterface public void shareDataUrl(String dataUrl, String name) { share(dataUrl, name); }
+        @JavascriptInterface public void saveDataUrl(String dataUrl, String name) { share(dataUrl, name); }
+        @JavascriptInterface public String groq(String payload) { return postJson(PROXY + "/api/groq", payload); }
+        @JavascriptInterface public String version() { return "2.4"; }
+        @JavascriptInterface public void toast(String m) { toastUi(m); }
+    }
+
+    private class Client extends WebViewClient {
+        @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            Uri u = r.getUrl();
+            if (u == null || !HOST.equals(u.getHost())) return null;
+            String path = u.getPath();
+            if (path == null || path.length() == 0) path = "/index.html";
+            String q = u.getQuery();
+            if (path.startsWith("/api/")) return proxy(path + ((q == null || q.length() == 0) ? "" : "?" + q));
+            return asset(path);
+        }
+
+        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            Uri u = r.getUrl();
+            if (u != null && HOST.equals(u.getHost())) return false;
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, u));
+            } catch (Throwable t) {}
+            return true;
+        }
+    }
+
+    @Override public void onBackPressed() {
+        if (web != null && web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override protected void onDestroy() {
+        try {
+            if (web != null) {
+                web.setWebChromeClient(null);
+                web.destroy();
+            }
+        } catch (Throwable t) {}
+        super.onDestroy();
+    }
+}
