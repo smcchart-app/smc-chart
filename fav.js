@@ -8,7 +8,11 @@
   const saveF = () => store.set('favs', favs);
   let dragging = false;
   function place() {
-    const W = window.innerWidth, H = window.innerHeight, r = bar.getBoundingClientRect(); let x = pos ? pos.x : 70, y = pos ? pos.y : 120;
+    const W = window.innerWidth, H = window.innerHeight, r = bar.getBoundingClientRect();
+    /* v93: المكان الافتراضي بيتحسب تحت شيبس المؤشرات مباشرةً — قبل كده كان y=120 وده كان بيغطي الشيبس على الموبايل (شكوى المستخدم 2026-12-23) */
+    let defX = 70, defY = 120;
+    try { const pn = S && S.act; const lg = pn && pn.el && pn.el.querySelector('.lg'); if (lg && lg.getBoundingClientRect().height > 4) { const lr = lg.getBoundingClientRect(); defX = Math.max(6, Math.round(lr.left + 8)); defY = Math.round(lr.bottom + 8); } } catch (e) {}
+    let x = pos ? pos.x : defX, y = pos ? pos.y : defY;
     /* طلب المستخدم: حرية سحب كاملة حتى فوق محور السعر — بس جزء من الشريط يفضل ظاهر عشان يقدر يمسكه */
     /* v62: الشريط كله لازم يبقى جوه الشاشة بهامش 6px (تحميل/سحب/تدوير). لو مكانه المحفوظ برا بيتصحح ويتحفظ */
     const M = 6, rw = r.width || 60, rh = r.height || 60; const nx = Math.max(M, Math.min(W - rw - M, x)), ny = Math.max(M, Math.min(H - rh - M, y)); bar.style.left = nx + 'px'; bar.style.top = ny + 'px';
