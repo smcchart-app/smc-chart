@@ -63,5 +63,5 @@
     }, true);
   } catch (e) {}
 
-  try { window.__SMC_NATIVE_VER = (typeof A.version === 'function') ? A.version() : '2.4'; } catch (e) {}
+  try { window.__SMC_NATIVE_VER = (typeof A.version === 'function') ? A.version() : '2.5'; } catch (e) {}
 })();
