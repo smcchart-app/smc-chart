@@ -1,0 +1,679 @@
+/* ============================================================================
+   SMC Chart — accounts UI + sync (client)  ·  v2
+   - تسجيل/دخول بالإيميل (و٢FA للأدمن)، تأكيد، استعادة، تصدير، حذف
+   - مزامنة لكل سجل: المفضلة، الرسومات (سجل لكل رسمة)، الإعدادات، التنبيهات
+   - تعارض: السيرفر بياخد نسخة أعلى. في الرسومات بنحتفظ بالنسختين.
+   - الزائر: يفتح الشارت ويغيّر الرمز والفريم؛ الرسم والحفظ للمسجلين.
+   - بيانات كل مستخدم معزولة محليًا تحت smcc:_u:<id>:* — الخروج بيحفظ نسخة
+     المستخدم ويمسح المحلي بعد ما يتأكد إن كل حاجة اترفعت.
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  const PREFIX = 'smcc:';
+  const BUCKETS = ['watchlist', 'drawings', 'settings', 'alerts'];
+  const EXCLUDE = { watch: 1, alerts: 1 };
+  const META = '_sync';          /* smcc:_sync  →  { "bucket|key": version } */
+  const UIDKEY = '_uid';         /* آخر مستخدم فتح على الجهاز */
+  const UID_DELIM = '_u:';
+
+  let ME = null;
+  let ACCOUNTS = false;
+  let suppress = 0;
+  const dirty = {};
+  let pushTimer = null;
+  let lastSync = null;
+  let versions = {};
+
+  /* ------------------------------------------------------------------ api */
+  async function api(path, opts) {
+    opts = opts || {};
+    const init = Object.assign({ credentials: 'include', method: opts.method || (opts.body ? 'POST' : 'GET') }, opts);
+    if (opts.body && typeof opts.body !== 'string') {
+      init.body = JSON.stringify(opts.body);
+      init.headers = Object.assign({ 'content-type': 'application/json' }, opts.headers || {});
+    }
+    try {
+      const r = await fetch('/api' + path, init);
+      let j = null; try { j = await r.json(); } catch (e) {}
+      return { ok: r.ok, status: r.status, j: j || {} };
+    } catch (e) {
+      return { ok: false, status: 0, j: { error: 'net', message: 'مفيش اتصال بالسيرفر' } };
+    }
+  }
+
+  /* -------------------------------------------------------------- local data */
+  function allKeys() {
+    const out = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(PREFIX) === 0) out.push(k.slice(PREFIX.length)); } } catch (e) {}
+    return out;
+  }
+  const mine = (k) => k !== UIDKEY && k !== META && k.indexOf(UID_DELIM) !== 0;
+  const liveList = (key, fromState) => {
+    const raw = localStorage.getItem(PREFIX + key);
+    if (raw != null) { try { return JSON.parse(raw); } catch (e) { return []; } }
+    try { return (typeof S !== 'undefined' && S && S[fromState]) || []; } catch (e) { return []; }
+  };
+  const symKeyOf = (s) => (s && s.k && s.s) ? s.k + ':' + s.s : '';
+  const uid4 = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Math.random().toString(36).slice(2) + Date.now().toString(36));
+
+  /* يحوّل حالة التطبيق المحلية لسجلات مزامنة */
+  function collectRecords(bucket, localOnly) {
+    const out = [];
+    if (bucket === 'watchlist') {
+      liveList('watch', 'watch').forEach((s, i) => {
+        const k = symKeyOf(s); if (!k) return;
+        out.push({ bucket, sym: k, payload: s, pos: i });
+      });
+      return out;
+    }
+    if (bucket === 'alerts') {
+      liveList('alerts', 'alerts').forEach((a) => {
+        const id = (a && a.id) || ('a' + JSON.stringify(a).slice(0, 40));
+        out.push({ bucket, id, payload: a });
+      });
+      return out;
+    }
+    if (bucket === 'drawings') {
+      allKeys().forEach((k) => {
+        if (k.indexOf('dr:') !== 0) return;
+        const sym = k.slice(3);
+        const arr = store.get(k, []);
+        (Array.isArray(arr) ? arr : []).forEach((d) => {
+          if (!d || !d.id) return;
+          out.push({ bucket, sym, id: String(d.id), payload: d });
+        });
+      });
+      return out;
+    }
+    allKeys().forEach((k) => {
+      if (EXCLUDE[k] || k.indexOf('dr:') === 0 || k.charAt(0) === '_') return;
+      if (!mine(k)) return;
+      out.push({ bucket, key: k, payload: store.get(k, null) });
+    });
+    return out;
+  }
+  const recKey = (r) => r.bucket + '|' + (r.bucket === 'drawings' ? r.sym + '|' + r.id : r.bucket === 'watchlist' ? r.sym : r.bucket === 'alerts' ? r.id : r.key);
+
+  /* ------------------------------------------------------------------ sync */
+  function bucketOf(key) {
+    if (key === 'watch') return 'watchlist';
+    if (key === 'alerts') return 'alerts';
+    if (key.indexOf('dr:') === 0) return 'drawings';
+    if (key.charAt(0) === '_' || key.indexOf(UID_DELIM) === 0) return null;
+    return 'settings';
+  }
+  const _set = store.set.bind(store);
+  store.set = function (k, v) {
+    const r = _set(k, v);
+    if (!suppress && ME) { const b = bucketOf(k); if (b) { dirty[b] = 1; schedulePush(); } }
+    return r;
+  };
+
+  function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(push, 1500); }
+
+  async function push() {
+    if (!ME) return true;
+    const todo = Object.keys(dirty);
+    if (!todo.length) return true;
+    todo.forEach((b) => { delete dirty[b]; });
+    const records = [];
+    todo.forEach((b) => collectRecords(b).forEach((r) => {
+      const v = versions[recKey(r)];
+      records.push(Object.assign({ version: v || 0 }, r));
+    }));
+    if (!records.length) return true;
+    const r = await api('/sync', { method: 'PUT', body: { records } });
+    if (!r.ok) { todo.forEach((b) => { dirty[b] = 1; }); setSyncState('تعذر الحفظ — هيعيد المحاولة'); return false; }
+    const conflicts = [];
+    (r.j.results || []).forEach((res) => {
+      const key = res.bucket + '|' + (res.bucket === 'drawings' ? res.sym + '|' + res.id : res.bucket === 'watchlist' ? res.sym : res.bucket === 'alerts' ? res.id : res.key);
+      if (res.ok) { if (key) versions[key] = res.version; }
+      else if (res.conflict) conflicts.push(res);
+    });
+    saveVersions();
+    if (conflicts.length) await resolveConflicts(conflicts);
+    lastSync = new Date();
+    setSyncState('محفوظ على السيرفر ✓');
+    return true;
+  }
+
+  /* تعارض: الرسومات بنحتفظ بالنسختين (السيرفر + نسخة محلية جديدة)، الباقي السيرفر بيكسب */
+  async function resolveConflicts(list) {
+    const fixes = [];
+    for (const c of list) {
+      if (c.bucket === 'drawings' && c.server && c.server.payload) {
+        const sym = c.sym;
+        const arr = store.get('dr:' + sym, []);
+        const local = arr.find((d) => d && String(d.id) === String(c.id));
+        if (local) {
+          const copy = JSON.parse(JSON.stringify(local));
+          copy.id = uid4();
+          copy.label = (copy.label ? copy.label + ' ' : '') + '(نسخة)';
+          suppress++; store.set('dr:' + sym, arr.concat([copy])); suppress--;
+          fixes.push({ bucket: 'drawings', sym, id: copy.id, payload: copy, version: 0 });
+        }
+        versions['drawings|' + sym + '|' + c.id] = c.server.version;
+      } else if (c.bucket === 'settings' && c.server) {
+        const k = c.server.key || c.key;
+        if (k && c.server.payload !== undefined) { suppress++; store.set(k, c.server.payload); suppress--; }
+        if (k) versions['settings|' + k] = c.server.version;
+      } else if (c.server) {
+        versions[c.bucket + '|' + (c.bucket === 'watchlist' ? c.sym : c.id)] = c.server.version;
+      }
+    }
+    saveVersions();
+    if (fixes.length) await api('/sync', { method: 'PUT', body: { records: fixes } });
+    if (fixes.length) toast('فيه نسخة أحدث من رسمة على السيرفر — الاحتفاظ بالاتنين');
+  }
+
+  function saveVersions() { try { localStorage.setItem(PREFIX + META, JSON.stringify(versions)); } catch (e) {} }
+  function loadVersions() { try { versions = JSON.parse(localStorage.getItem(PREFIX + META) || '{}') || {}; } catch (e) { versions = {}; } }
+
+  function applyRecord(r) {
+    suppress++;
+    try {
+      if (r.bucket === 'watchlist') {
+        const arr = liveList('watch', 'watch');
+        const i = arr.findIndex((s) => symKeyOf(s) === r.sym);
+        if (r.deleted) { if (i >= 0) arr.splice(i, 1); }
+        else if (i >= 0) arr[i] = r.payload; else arr.push(r.payload);
+        store.set('watch', arr);
+      } else if (r.bucket === 'alerts') {
+        const arr = liveList('alerts', 'alerts');
+        const i = arr.findIndex((a) => String((a && a.id) || '') === String(r.id));
+        if (r.deleted) { if (i >= 0) arr.splice(i, 1); }
+        else if (i >= 0) arr[i] = r.payload; else arr.push(r.payload);
+        store.set('alerts', arr);
+      } else if (r.bucket === 'drawings') {
+        const arr = store.get('dr:' + r.sym, []);
+        const list = Array.isArray(arr) ? arr : [];
+        const i = list.findIndex((d) => d && String(d.id) === String(r.id));
+        if (r.deleted) { if (i >= 0) list.splice(i, 1); }
+        else if (i >= 0) list[i] = r.payload; else list.push(r.payload);
+        store.set('dr:' + r.sym, list);
+      } else if (r.bucket === 'settings' && r.payload !== null && r.payload !== undefined) {
+        store.set(r.key, r.payload);
+      }
+    } finally { suppress--; }
+  }
+
+  async function pull(reloadAfter) {
+    const r = await api('/sync');
+    if (!r.ok) { setSyncState(r.status === 401 ? '' : 'تعذر تحميل بياناتك'); return false; }
+    const srv = r.j.buckets || {};
+    let changed = false;
+    for (const b of BUCKETS) {
+      for (const rec of (srv[b] || [])) {
+        const key = rec.bucket + '|' + (rec.bucket === 'drawings' ? rec.sym + '|' + rec.id : rec.bucket === 'watchlist' ? rec.sym : rec.bucket === 'alerts' ? rec.id : rec.key);
+        versions[key] = rec.version;
+        applyRecord(rec); changed = true;
+      }
+    }
+    saveVersions();
+    lastSync = new Date();
+    setSyncState('متزامن ✓');
+    if (changed) {
+      /* ارفع بس السجلات المحلية اللي السيرفر ما يعرفهاش (مالهاش version) */
+      const fresh = [];
+      for (const b of BUCKETS) collectRecords(b).forEach((r) => { if (!versions[recKey(r)]) fresh.push(Object.assign({ version: 0 }, r)); });
+      if (fresh.length) {
+        const up = await api('/sync', { method: 'PUT', body: { records: fresh } });
+        if (up.ok) {
+          (up.j.results || []).forEach((res) => {
+            if (!res.ok) return;
+            const key = res.bucket + '|' + (res.bucket === 'drawings' ? res.sym + '|' + res.id : res.bucket === 'watchlist' ? res.sym : res.bucket === 'alerts' ? res.id : res.key);
+            if (key) versions[key] = res.version;
+          });
+          saveVersions();
+        }
+      }
+    }
+    if (reloadAfter) setTimeout(() => location.reload(), 250);
+    return true;
+  }
+
+  /* ------------------------------------------------------- profiles per user */
+  function snapshotFor(userId) {
+    allKeys().forEach((k) => {
+      if (!mine(k)) return;
+      try { localStorage.setItem(PREFIX + UID_DELIM + userId + ':' + k, localStorage.getItem(PREFIX + k)); } catch (e) {}
+    });
+  }
+  function wipeLocalUserData() {
+    allKeys().forEach((k) => { if (mine(k)) { try { localStorage.removeItem(PREFIX + k); } catch (e) {} } });
+    try { localStorage.removeItem(PREFIX + META); } catch (e) {}
+    versions = {};
+  }
+  function restoreFor(userId) {
+    const pre = PREFIX + UID_DELIM + userId + ':';
+    const keys = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(pre) === 0) keys.push(k.slice(pre.length)); } } catch (e) {}
+    if (!keys.length) return false;
+    wipeLocalUserData();
+    keys.forEach((k) => { try { const v = localStorage.getItem(pre + k); if (v != null) localStorage.setItem(PREFIX + k, v); } catch (e) {} });
+    return true;
+  }
+  function dropSnapshot(userId) {
+    const pre = PREFIX + UID_DELIM + userId + ':';
+    const keys = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(pre) === 0) keys.push(k); } } catch (e) {}
+    keys.forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+  }
+  /* يتبعت قبل أول استخدام لبيانات المستخدم على الجهاز */
+  function switchToUser(userId) {
+    const prev = localStorage.getItem(PREFIX + UIDKEY);
+    if (prev === userId) return false;
+    if (prev && prev !== userId) { snapshotFor(prev); wipeLocalUserData(); }
+    const had = restoreFor(userId);
+    try { localStorage.setItem(PREFIX + UIDKEY, userId); } catch (e) {}
+    return had;
+  }
+
+  /* ------------------------------------------------------------------ ui */
+  const CSS = `
+#acctBtn{position:relative}
+#acctBtn.logged{color:#6fe0d2}
+#acctBtn .dot{position:absolute;top:3px;inset-inline-end:3px;width:6px;height:6px;border-radius:50%;background:#26a69a}
+#acctBar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:linear-gradient(90deg,rgba(41,98,255,.16),rgba(41,98,255,.05));border-bottom:1px solid var(--line);font-size:12.5px;color:var(--tx);flex:none}
+#acctBar[hidden]{display:none}
+#acctBar b{color:#9db9ff}
+#acctBar .ab-sp{flex:1}
+#acctBar button{background:var(--acc);color:#fff;border:0;border-radius:6px;padding:5px 10px;font-size:12.5px;cursor:pointer}
+#acctBar .ab-x{background:transparent;color:var(--mut);padding:2px 6px;font-size:14px}
+#acctWrap{display:flex;flex-direction:column;gap:10px;min-width:min(340px,86vw);padding:14px;box-sizing:border-box;max-height:76vh;overflow:auto;background:var(--panel)}
+#acctWrap .aw-h{font-size:16px;font-weight:700}
+#acctWrap .aw-tabs{display:flex;gap:6px;margin-bottom:2px}
+#acctWrap .aw-tabs button{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;color:var(--mut);cursor:pointer;font-size:13px}
+#acctWrap .aw-tabs button.on{background:rgba(41,98,255,.18);border-color:var(--acc);color:#9db9ff}
+#acctWrap label{font-size:12px;color:var(--mut);display:block;margin-bottom:4px}
+#acctWrap input{width:100%;box-sizing:border-box;background:#0f131c;border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--tx);font-size:14px}
+#acctWrap .aw-btn{width:100%;background:var(--acc);border:0;border-radius:8px;padding:11px;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
+#acctWrap .aw-btn[disabled]{opacity:.6}
+#acctWrap #awGoogle{display:flex;justify-content:center;max-width:100%;overflow:hidden}
+#acctWrap #awGoogle>div{max-width:100%}
+#acctWrap #awGoogle iframe{max-width:100%!important}
+#acctWrap .aw-alt{background:transparent;border:1px solid var(--line);color:var(--tx)}
+#acctWrap .aw-link{background:none;border:0;color:#9db9ff;font-size:12.5px;cursor:pointer;padding:2px 0;text-align:start}
+#acctWrap .aw-msg{font-size:12.5px;line-height:1.7;padding:8px 10px;border-radius:8px;display:none}
+#acctWrap .aw-msg.err{display:block;background:rgba(239,83,80,.12);color:#ff9e9c}
+#acctWrap .aw-msg.ok{display:block;background:rgba(38,166,154,.12);color:#6fe0d2}
+#acctWrap .aw-row{display:flex;gap:8px}
+#acctWrap .aw-row>*{flex:1}
+#acctWrap .aw-meta{font-size:12px;color:var(--mut);line-height:1.8;border-top:1px solid var(--line);padding-top:8px}
+#acctWrap .aw-danger{color:#ff9e9c}
+#acctWrap .aw-badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:20px;background:rgba(38,166,154,.16);color:#6fe0d2;margin-inline-start:6px}
+#acctWrap .aw-badge.warn{background:rgba(247,201,72,.16);color:#f7c948}
+`;
+  const styleEl = document.createElement('style'); styleEl.textContent = CSS; document.head.appendChild(styleEl);
+
+  function toast2(m) { try { toast(m); } catch (e) {} }
+  function setSyncState(t) { const el = document.getElementById('awSync'); if (el && t) el.textContent = t; }
+  const el = (tag, attrs, html) => {
+    const n = document.createElement(tag);
+    if (attrs) for (const k in attrs) { if (k === 'class') n.className = attrs[k]; else if (k === 'type') n.type = attrs[k]; else n.setAttribute(k, attrs[k]); }
+    if (html != null) n.innerHTML = html;
+    return n;
+  };
+  const box = (html) => el('div', { id: 'acctWrap' }, html);
+  function show(node) { modal(''); document.getElementById('modalBox').appendChild(node); document.getElementById('modal').hidden = false; }
+  function hide() { try { closeModal(); } catch (e) { const m = document.getElementById('modal'); if (m) m.hidden = true; } }
+  function msg(node, text, kind) {
+    const m = node.querySelector('.aw-msg');
+    if (!m) return;
+    m.className = 'aw-msg ' + (kind || '');
+    m.textContent = text || '';
+  }
+
+  function mountChrome() {
+    if (!document.getElementById('acctBtn')) {
+      const b = el('button', { id: 'acctBtn', class: 'tb', title: 'حسابي' }, '👤');
+      const top = document.getElementById('top');
+      const panelBtn = document.getElementById('btnPanel');
+      if (top) { if (panelBtn) top.insertBefore(b, panelBtn); else top.appendChild(b); }
+      b.onclick = () => (ME ? openAccount() : openAuth('login'));
+    }
+    paintChrome();
+  }
+
+  function paintChrome() {
+    const b = document.getElementById('acctBtn');
+    if (b && !ACCOUNTS) b.hidden = true;
+    if (!ACCOUNTS) { const bar0 = document.getElementById('acctBar'); if (bar0) bar0.hidden = true; return; }
+    if (b) {
+      b.classList.toggle('logged', !!ME);
+      b.innerHTML = ME ? '👤<span class="dot"></span>' : '👤';
+      b.title = ME ? ME.email : 'دخول / حساب جديد';
+    }
+    let bar = document.getElementById('acctBar');
+    if (!ME && !localStorage.getItem('smcc:_acctBarHide')) {
+      if (!bar) {
+        bar = el('div', { id: 'acctBar' });
+        const top = document.getElementById('top');
+        top.parentNode.insertBefore(bar, top.nextSibling);
+        bar.innerHTML = '<span>الشارت مفتوح لك كزائر — <b>سجّل دخول مجانًا</b> عشان ترسم وتحفظ شغلك ويتزامن بين أجهزتك.</span><span class="ab-sp"></span><button type="button" id="abGo">تسجيل الدخول</button><button type="button" class="ab-x" id="abX" title="إخفاء">✕</button>';
+        bar.querySelector('#abGo').onclick = () => openAuth('login');
+        bar.querySelector('#abX').onclick = () => { localStorage.setItem('smcc:_acctBarHide', '1'); bar.hidden = true; };
+      }
+      bar.hidden = false;
+    } else if (bar) bar.hidden = true;
+  }
+
+  /* ------------------------------------------------------------------ modals */
+  /* ---- Google sign-in (Google Identity Services) ---- */
+  let GSI_P = null;
+  function loadGSI() {
+    if (GSI_P) return GSI_P;
+    GSI_P = new Promise((res, rej) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://accounts.google.com/gsi/client';
+      sc.async = true; sc.defer = true;
+      sc.onload = () => res(true); sc.onerror = () => rej(new Error('gsi_failed'));
+      document.head.appendChild(sc);
+    });
+    return GSI_P;
+  }
+  async function mountGoogle(host, w) {
+    if (!host) return;
+    let cid = null;
+    try {
+      const h = await api('/auth/health');
+      cid = h.ok && h.j ? h.j.google : null;
+    } catch (e) {}
+    if (!cid) return;
+    try { await loadGSI(); } catch (e) { return; }
+    if (!window.google || !window.google.accounts) return;
+    const div = document.createElement('div');
+    div.style.cssText = 'display:flex;justify-content:center';
+    host.appendChild(div);
+    const sep = document.createElement('div');
+    sep.className = 'aw-meta';
+    sep.style.margin = '2px 0 6px';
+    sep.textContent = 'أو';
+    host.insertBefore(sep, div);
+    window.google.accounts.id.initialize({
+      client_id: cid,
+      callback: async (resp) => {
+        if (!resp || !resp.credential) return;
+        msg(w, 'بنتأكد من حساب جوجل…');
+        const r = await api('/auth/google', { body: { credential: resp.credential } });
+        if (!r.ok) { msg(w, r.j.message || 'الدخول بجوجل مش نافع دلوقتي', 'err'); return; }
+        if (r.j.twofa) { openTwoFactor(w, r.j.email, r.j.mail); return; }
+        await afterLogin(r.j.user, 'login', null);
+        hide();
+      },
+    });
+    const fit = () => {
+      const avail = Math.max(180, Math.min(320, Math.floor((host.clientWidth || 300) - 2)));
+      div.innerHTML = '';
+      window.google.accounts.id.renderButton(div, { theme: 'filled_black', size: 'large', text: 'signin_with', shape: 'pill', locale: 'ar', width: avail });
+    };
+    fit();
+    let rz = null;
+    window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(fit, 250); });
+  }
+
+  function openAuth(tab) {
+    const w = box(`
+      <div class="aw-h">حسابك في SMC Chart</div>
+      <div class="aw-tabs"><button data-t="login">دخول</button><button data-t="register">حساب جديد</button></div>
+      <div id="awPane"></div>
+      <div class="aw-msg"></div>
+      <div class="aw-meta">الرسم والحفظ والمزامنة للمسجلين. الشارت والأسعار مفتوحة للزائر.</div>`);
+    show(w);
+    const pane = w.querySelector('#awPane');
+    const setTab = (t) => {
+      w.querySelectorAll('.aw-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+      pane.innerHTML = t === 'login' ? `
+        <label>الإيميل</label><input id="awEmail" type="email" autocomplete="email" inputmode="email" dir="ltr" placeholder="you@example.com">
+        <div style="height:8px"></div>
+        <label>كلمة السر</label><input id="awPass" type="password" autocomplete="current-password" dir="ltr" placeholder="••••••••">
+        <div style="height:12px"></div>
+        <button class="aw-btn" id="awGo">دخول</button>
+        <div id="awGoogle" style="margin-top:10px"></div>
+        <div style="height:6px"></div>
+        <button class="aw-link" id="awForgot">نسيت كلمة السر؟</button>` : `
+        <label>الإيميل</label><input id="awEmail" type="email" autocomplete="email" inputmode="email" dir="ltr" placeholder="you@example.com">
+        <div style="height:8px"></div>
+        <label>كلمة السر (٨ حروف على الأقل)</label><input id="awPass" type="password" autocomplete="new-password" dir="ltr" placeholder="••••••••">
+        <div style="height:12px"></div>
+        <button class="aw-btn" id="awGo">إنشاء الحساب</button>
+        <div style="height:6px"></div>
+        <button class="aw-link" id="awForgot">عندك حساب بالفعل؟ ادخل</button>`;
+      const go = pane.querySelector('#awGo');
+      const em = pane.querySelector('#awEmail'), ps = pane.querySelector('#awPass');
+      go.onclick = async () => {
+        const email = (em.value || '').trim(), password = ps.value || '';
+        if (!email || !password) { msg(w, 'اكتب الإيميل وكلمة السر', 'err'); return; }
+        go.disabled = true; msg(w, '');
+        const r = t === 'login' ? await api('/auth/login', { body: { email, password } }) : await api('/auth/register', { body: { email, password } });
+        go.disabled = false;
+        if (!r.ok) { msg(w, r.j.message || 'حصل خطأ، جرب تاني', 'err'); return; }
+        if (r.j.twofa) { openTwoFactor(w, email, r.j.mail); return; }
+        if (r.j.pending === 'check_mail') { msg(w, 'لو الإيميل ده مش مسجل عندنا، هيوصلك كود. ولو مسجل بالفعل هيوصلك رابط استعادة كلمة السر.', 'ok'); return; }
+        await afterLogin(r.j.user, t, r.j.verify_mail);
+        hide();
+      };
+      ps.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
+      if (t === 'login') mountGoogle(pane.querySelector('#awGoogle'), w);
+      em.onkeydown = (e) => { if (e.key === 'Enter') ps.focus(); };
+      pane.querySelector('#awForgot').onclick = () => (t === 'login' ? openForgot() : setTab('login'));
+    };
+    w.querySelectorAll('.aw-tabs button').forEach((b) => (b.onclick = () => setTab(b.dataset.t)));
+    setTab(tab === 'register' ? 'register' : 'login');
+  }
+
+  function openTwoFactor(parent, email, mailState) {
+    const w = box(`
+      <div class="aw-h">كود الأدمن</div>
+      <div class="aw-meta" style="border:0;padding:0">بعتنالك كود ٦ أرقام على إيميل الإدارة${mailState === 'sent' ? '' : ' (الإرسال مش متأكد — جرّب «إعادة إرسال»)'}.</div>
+      <input id="awCode" inputmode="numeric" maxlength="6" dir="ltr" placeholder="000000" style="text-align:center;letter-spacing:6px;font-size:20px">
+      <button class="aw-btn" id="awGo2">تأكيد الدخول</button>
+      <div class="aw-msg"></div>`);
+    show(w);
+    const go = w.querySelector('#awGo2');
+    go.onclick = async () => {
+      const code = (w.querySelector('#awCode').value || '').trim();
+      if (code.length < 6) { msg(w, 'اكتب الكود كامل', 'err'); return; }
+      go.disabled = true;
+      const r = await api('/auth/login/2fa', { body: { email, code } });
+      go.disabled = false;
+      if (!r.ok) { msg(w, r.j.message || 'الكود غلط', 'err'); return; }
+      await afterLogin(r.j.user, 'login');
+      hide();
+    };
+  }
+
+  async function afterLogin(user, tab, verifyMail) {
+    ME = user;
+    switchToUser(user.id);
+    loadVersions();
+    paintChrome();
+    toast2(tab === 'register' ? 'الحساب اتعمل ✓' : 'أهلاً بيك 👋');
+    await pull(true);
+    if (tab === 'register') {
+      setTimeout(() => {
+        openAccount(verifyMail === 'sent'
+          ? 'بعتنالك رسالة تأكيد على إيميلك — افتحها واضغط الزرار.'
+          : 'الحساب اشتغل. رسالة التأكيد مش اتبعتت دلوقتي (إعداد الإيميل). تقدر تجرب «إعادة إرسال» بعدين.');
+      }, 700);
+    }
+  }
+
+  function openForgot() {
+    const w = box(`
+      <div class="aw-h">استعادة كلمة السر</div>
+      <label>الإيميل اللي سجلت بيه</label><input id="awEmail" type="email" dir="ltr" autocomplete="email" placeholder="you@example.com">
+      <div style="height:12px"></div>
+      <button class="aw-btn" id="awGo">ابعت رابط الاستعادة</button>
+      <div class="aw-msg"></div>
+      <button class="aw-link" id="awBack">رجوع للدخول</button>`);
+    show(w);
+    const go = w.querySelector('#awGo'), em = w.querySelector('#awEmail');
+    go.onclick = async () => {
+      const email = (em.value || '').trim();
+      if (!email) { msg(w, 'اكتب إيميلك', 'err'); return; }
+      go.disabled = true;
+      await api('/auth/forgot', { body: { email } });
+      go.disabled = false;
+      msg(w, 'لو الإيميل ده معمول له حساب، هيوصلك رابط لتغيير كلمة السر. شوف صندوق الوارد (والسبام).', 'ok');
+    };
+    w.querySelector('#awBack').onclick = () => openAuth('login');
+  }
+
+  function openReset(token) {
+    const w = box(`
+      <div class="aw-h">كلمة سر جديدة</div>
+      <label>كلمة السر الجديدة (٨ حروف على الأقل)</label><input id="awPass" type="password" dir="ltr" autocomplete="new-password">
+      <div style="height:8px"></div>
+      <label>تأكيد كلمة السر</label><input id="awPass2" type="password" dir="ltr" autocomplete="new-password">
+      <div style="height:12px"></div>
+      <button class="aw-btn" id="awGo">حفظ</button>
+      <div class="aw-msg"></div>`);
+    show(w);
+    const go = w.querySelector('#awGo');
+    go.onclick = async () => {
+      const p1 = w.querySelector('#awPass').value, p2 = w.querySelector('#awPass2').value;
+      if (p1.length < 8) { msg(w, 'كلمة السر لازم ٨ حروف على الأقل', 'err'); return; }
+      if (p1 !== p2) { msg(w, 'كلمتين السر مش زي بعض', 'err'); return; }
+      go.disabled = true;
+      const r = await api('/auth/reset', { body: { token, password: p1 } });
+      go.disabled = false;
+      if (!r.ok) { msg(w, r.j.message || 'الرابط انتهت صلاحيته', 'err'); return; }
+      msg(w, 'كلمة السر اتغيرت ✓', 'ok');
+      setTimeout(() => openAuth('login'), 900);
+    };
+  }
+
+  function openAccount(note) {
+    const created = ME && ME.created_at ? new Date(ME.created_at).toLocaleDateString('ar-EG') : '';
+    const w = box(`
+      <div class="aw-h">حسابي</div>
+      <div class="aw-meta" style="border:0;padding:0">
+        <div><b style="color:var(--tx)">${ME ? ME.email : ''}</b>
+          ${ME && ME.verified ? '<span class="aw-badge">مؤكد</span>' : '<span class="aw-badge warn">مش مؤكد</span>'}
+          ${ME && ME.is_admin ? '<span class="aw-badge">أدمن</span>' : ''}</div>
+        <div>من ${created}</div>
+        <div id="awSync">${lastSync ? 'متزامن ✓' : 'لسه مزامنة'}</div>
+      </div>
+      <div class="aw-msg ${note ? 'ok' : ''}">${note || ''}</div>
+      <div class="aw-row">
+        <button class="aw-btn aw-alt" id="awSyncNow">مزامنة الآن</button>
+        <button class="aw-btn aw-alt" id="awLogout">خروج</button>
+      </div>
+      <button class="aw-btn aw-alt" id="awExport">تنزيل بياناتي (JSON)</button>
+      ${ME && !ME.verified ? '<button class="aw-btn aw-alt" id="awResend">إعادة إرسال رسالة التأكيد</button>' : ''}
+      <details style="font-size:12.5px;color:var(--mut)">
+        <summary style="cursor:pointer;padding:4px 0">تغيير كلمة السر</summary>
+        <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px">
+          <input id="awCur" type="password" dir="ltr" placeholder="كلمة السر الحالية">
+          <input id="awNew" type="password" dir="ltr" placeholder="كلمة السر الجديدة">
+          <button class="aw-btn aw-alt" id="awChg">حفظ كلمة السر</button>
+        </div>
+      </details>
+      <details style="font-size:12.5px;color:var(--mut)">
+        <summary style="cursor:pointer;padding:4px 0" class="aw-danger">حذف الحساب وكل بياناتي</summary>
+        <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px">
+          <div>ده بيمسح الإيميل والرسومات والمفضلة والإعدادات والتنبيهات نهائيًا من السيرفر.</div>
+          <input id="awDelPass" type="password" dir="ltr" placeholder="كلمة السر للتأكيد">
+          <button class="aw-btn aw-alt aw-danger" id="awDel">حذف نهائي</button>
+        </div>
+      </details>`);
+    show(w);
+
+    w.querySelector('#awLogout').onclick = async () => {
+      const ok = await push();               /* ممنوع نمسح المحلي قبل ما نتأكد إن كل حاجة اترفعت */
+      if (!ok && !confirm('فيه تغييرات لسه مااترفعتش. تسجيل الخروج برضه؟ (هتتحفظ نسخة على الجهاز)')) return;
+      await api('/auth/logout', { method: 'POST' });
+      snapshotFor(ME.id);
+      wipeLocalUserData();
+      try { localStorage.removeItem(PREFIX + UIDKEY); } catch (e) {}
+      ME = null; hide(); paintChrome();
+      toast2('خرجت من الحساب');
+      setTimeout(() => location.reload(), 300);
+    };
+    w.querySelector('#awSyncNow').onclick = async () => {
+      const b = w.querySelector('#awSyncNow'); b.disabled = true;
+      for (const k of BUCKETS) dirty[k] = 1;
+      await push(); await pull(false); b.disabled = false;
+      setSyncState('متزامن ✓');
+    };
+    w.querySelector('#awExport').onclick = () => { window.open('/api/auth/export', '_blank'); };
+    const rs = w.querySelector('#awResend');
+    if (rs) rs.onclick = async () => {
+      rs.disabled = true;
+      const r = await api('/auth/resend', { method: 'POST' });
+      rs.disabled = false;
+      msg(w, r.ok ? 'بعتنالك رسالة تأكيد تانية — شوف الإيميل.' : (r.j.message || 'تعذر الإرسال'), r.ok ? 'ok' : 'err');
+    };
+    const chg = w.querySelector('#awChg');
+    if (chg) chg.onclick = async () => {
+      const cur = w.querySelector('#awCur').value, nw = w.querySelector('#awNew').value;
+      if (nw.length < 8) { msg(w, 'كلمة السر الجديدة لازم ٨ حروف', 'err'); return; }
+      const r = await api('/auth/password', { body: { current: cur, password: nw } });
+      msg(w, r.ok ? 'كلمة السر اتغيرت ✓' : (r.j.message || 'تعذر التغيير'), r.ok ? 'ok' : 'err');
+    };
+    const del = w.querySelector('#awDel');
+    if (del) del.onclick = async () => {
+      if (!confirm('متأكد؟ الحساب وكل بياناتك هتتمسح نهائيًا.')) return;
+      const password = w.querySelector('#awDelPass').value;
+      const r = await api('/auth/account', { method: 'DELETE', body: { password } });
+      if (!r.ok) { msg(w, r.j.message || 'تعذر الحذف', 'err'); return; }
+      dropSnapshot(ME.id); wipeLocalUserData();
+      try { localStorage.removeItem(PREFIX + UIDKEY); } catch (e) {}
+      ME = null; hide(); paintChrome();
+      toast2('الحساب اتمسح');
+    };
+  }
+
+  /* ------------------------------------------------------------------ gates */
+  function installGates() {
+    if (typeof window.setTool === 'function') {
+      const _st = window.setTool;
+      window.setTool = function (t) {
+        if (t && t !== 'select' && !ME) {
+          openAuth('login');
+          toast2('الرسم للمسجلين — سجّل دخول مجانًا');
+          return;
+        }
+        return _st.apply(this, arguments);
+      };
+    }
+  }
+
+  /* ------------------------------------------------------------------ boot */
+  async function boot() {
+    const probe = await api('/auth/health');
+    ACCOUNTS = !!(probe.ok && probe.j && probe.j.db);
+    mountChrome();
+    if (!ACCOUNTS) { paintChrome(); return; }
+    installGates();
+    loadVersions();
+
+    const q = new URLSearchParams(location.search);
+    if (q.get('reset')) { openReset(q.get('reset')); }
+    if (q.get('verified')) {
+      toast2(q.get('verified') === '1' ? 'إيميلك اتأكد ✓' : 'رابط التأكيد انتهت صلاحيته');
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    }
+
+    const r = await api('/auth/me');
+    ME = (r.ok && r.j.user) || null;
+    if (ME) switchToUser(ME.id);
+    paintChrome();
+    if (ME) {
+      await pull(false);
+      if (q.get('verified')) { const m = await api('/auth/me'); if (m.ok) { ME = m.j.user; paintChrome(); } }
+    }
+  }
+
+  window.SMC_AUTH = {
+    get user() { return ME; },
+    open: openAuth,
+    account: openAccount,
+    syncNow: () => { for (const k of BUCKETS) dirty[k] = 1; return push().then(() => pull(false)); },
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
