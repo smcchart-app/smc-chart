@@ -289,3 +289,7 @@ body.light #ctMenu button.on{background:#f0f3fa;color:#000}
 #drTPop .tp-i{background:none;border:0;padding:6px;border-radius:6px;cursor:pointer;font-size:14px}
 #drTPop .tp-i:hover{background:#2a2e39}
 #drTPop .tp-e{padding:10px 8px;font-size:12px;color:#8b93a7}
+
+/* v115: شريط الأدوات الشمال أضيق على شاشات 360-412 عشان الشارت ياخد مساحة أكبر */
+@media (max-width:420px){#tools{width:46px}}
+@media (pointer:coarse) and (max-width:420px){#tools{width:46px}#tools button{width:36px;height:36px}#tools button svg{width:18px;height:18px}#tools #clrAllBtn{min-height:36px}}

@@ -1,17 +1,33 @@
 /* علامة "موقوف؟" في هيدر البانل لو آخر شمعة أقدم من 4 أيام أو 10 فريمات —
    زي BTCSTUSDT الملغي من Binance من نوفمبر 2022 (آخر بياناته 28 نوفمبر 2022) وكان بيظهر "مباشر" غلط. */
-/* + طلب لاحق: تصغير عرض محور السعر الأيمن (خط أصغر + عرض أدنى أقل) على الموبايل مع إبقاء الأرقام مقروءة.
-   الفراغ السفلي ومحور التاريخ بدون أي تغيير. */
+/* + v115: محور السعر الأيمن بقى متجاوب مع عرض الشاشة — أضيق على الموبايل 360–412
+   (كان 54px على الموبايل؛ بقى 44px على شاشات ≤420، و54 على التابلت، و72 على الديسكتوب) */
 (function () {
-  const mob = matchMedia('(pointer:coarse)').matches || innerWidth <= 820;
-  const fs = mob ? 10 : 11, mw = mob ? 54 : 72;
+  function tune() {
+    var w = Math.min(window.innerWidth || 360, document.documentElement.clientWidth || 360);
+    if (w <= 420) return { fs: 9, mw: 40 };
+    if (w <= 820) return { fs: 10, mw: 54 };
+    return { fs: 11, mw: 72 };
+  }
   const orig = Pane.prototype.baseOpts;
   Pane.prototype.baseOpts = function () {
     const o = orig.call(this);
-    o.layout.fontSize = fs; o.rightPriceScale.minimumWidth = mw;
+    const t = tune();
+    o.layout.fontSize = t.fs; o.rightPriceScale.minimumWidth = t.mw;
     return o;
   };
-  S.panes.forEach((p) => p.chart.applyOptions({ layout: { fontSize: fs }, rightPriceScale: { minimumWidth: mw } }));
+  function apply() {
+    const t = tune();
+    S.panes.forEach((p) => {
+      const charts = [p.chart];
+      for (const k in p) if (k.indexOf('ch_') === 0 && p[k] && p[k].applyOptions) charts.push(p[k]);
+      charts.forEach((ch) => { try { ch.applyOptions({ layout: { fontSize: t.fs }, rightPriceScale: { minimumWidth: t.mw } }); } catch (e) {} });
+    });
+  }
+  apply();
+  let tm = null;
+  window.addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(apply, 150); });
+  window.addEventListener('orientationchange', () => { setTimeout(apply, 250); });
   const oHead = Pane.prototype.head;
   Pane.prototype.head = function (loading, err) {
     oHead.call(this, loading, err);
