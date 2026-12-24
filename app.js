@@ -28,6 +28,13 @@ const SDEF = { cb: '#26a69a', cr: '#ef5350', ce: '#f7c948', cg: '#ffb300', fvgA:
 const hexA = (h, a) => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h || ''); return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : h; };
 { const v = store.get('subH', 0); if (v) { S.subH = v; document.documentElement.style.setProperty('--subh', v + 'px'); } }
 const saveInd = () => store.set('ind', S.ind), saveSmc = () => store.set('smc', S.smc);
+/* v108: افتراضيات الرسم المحفوظة — أي رسمة جديدة تبدأ بنفس الحجم/السمك/الموضع اللي اختاره المستخدم آخر مرة
+   (طلب 2026-12-24: «عاوز كل ما ارسم يختار حجم الخط ده»). الحجم الافتراضي للنص 1px زي ما طلب. */
+const DRD_DEF = { w: 1, ds: 0, fs: 1, tpos: 'inside', tal: 'center', lpos: 'inside' };
+S.drD = Object.assign({}, DRD_DEF, store.get('drD', {}) || {});
+const saveDrD = () => store.set('drD', S.drD);
+const DR_POS = [['inside', 'داخل الرسم'], ['above', 'فوق'], ['below', 'تحت'], ['right', 'يمين'], ['left', 'شمال']];
+const DR_AL = [['left', 'يسار'], ['center', 'وسط'], ['right', 'يمين']];
 let toastT; const toast = (m) => { const box = $('#toast'); box.innerHTML = ''; const t = document.createElement('div'); t.textContent = m; box.appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 1800); };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
@@ -320,7 +327,21 @@ class Pane {
   }
 
   /* ---- drawings ---- */
-  ldDr(sym) { const d = store.get('dr:' + symKey(sym), []); this.hist = [JSON.stringify(d)]; this.hi = 0; return d; }
+  /* v108: كل رسمة لازم يكون لها id وحيد — الحذف والتزامن بيعتمدوا عليه.
+     الرسومات المعلّمة كمحذوفة (_drt) ما ترجعش تاني من المزامنة. */
+  ldDr(sym) {
+    const key = symKey(sym), raw = store.get('dr:' + key, []);
+    const tombs = new Set((store.get('_drt:' + key, []) || []).map((t) => String((t && t.id) || '')));
+    const seen = new Set(), out = [];
+    (Array.isArray(raw) ? raw : []).forEach((d) => {
+      if (!d || !d.type) return;
+      if (d.id && tombs.has(String(d.id))) return;
+      if (!d.id) d.id = uid();
+      if (seen.has(String(d.id))) d.id = uid();
+      seen.add(String(d.id)); out.push(d);
+    });
+    this.hist = [JSON.stringify(out)]; this.hi = 0; return out;
+  }
   saveDr() {
     store.set('dr:' + symKey(this.sym), this.drawings);
     const j = JSON.stringify(this.drawings); if (!this.hist) { this.hist = []; this.hi = -1; }
@@ -328,9 +349,17 @@ class Pane {
   }
   undoRedo(dir) { if (!this.hist) return; const n = this.hi + dir; if (n < 0 || n >= this.hist.length) return; this.hi = n; this.drawings = JSON.parse(this.hist[n]); this.sel = null; this.moveMode = false; store.set('dr:' + symKey(this.sym), this.drawings); this.sig = null; syncSel(); }
   dupSel() { const d = this.sel; if (!d) return; const iv = this.ivl() * 3, c = JSON.parse(JSON.stringify(d)); c.id = uid(); c.locked = false; c.pts = c.pts.map((q) => ({ t: q.t + iv, p: q.p })); this.drawings.push(c); this.sel = c; this.saveDr(); this.sig = null; syncSel(); }
-  third(type, pts) {
-    const a = pts[0], b = pts[1];
-    if (type === 'channel') return { t: b.t, p: b.p - Math.max(Math.abs(b.p - a.p) * 0.5, Math.abs(b.p) * 0.02) };
+  /* v108: عرض القناة المتوازية بالسعر (cw). الرسومات القديمة اللي فيها نقطة تالتة بتتحول تلقائيًا. */
+  chanW(d) {
+    if (d.cw != null && isFinite(d.cw)) return d.cw;
+    const p = d.pts || []; if (p[2] && isFinite(p[2].p)) return p[2].p - p[0].p;
+    const a = p[0], b = p[1]; if (!a || !b) return 0;
+    return Math.max(Math.abs(b.p - a.p) * 0.5, Math.abs(b.p) * 0.02);
+  }
+  third(d) {
+    const pts = d.pts || [], type = d.type, a = pts[0], b = pts[1];
+    if (!a || !b) return null;
+    if (type === 'channel') return { t: b.t, p: a.p + this.chanW(d) };
     if (type === 'fork') return { t: b.t + (b.t - a.t) * 0.5, p: b.p - (b.p - a.p) * 0.6 };
     if (type === 'pos') return { t: b.t, p: a.p - (b.p - a.p) / 2 };
     return null;
@@ -343,11 +372,68 @@ class Pane {
     }
     return { t, p };
   }
-  scr(d) { const pts = d.pts.length < 2 || this.third(d.type, d.pts) == null || d.pts.length > 2 ? d.pts : d.pts.concat([this.third(d.type, d.pts)]); return pts.map((q) => ({ x: this.t2x(q.t), y: this.p2y(q.p) })); }
+  scr(d) {
+    let pts = d.pts || [];
+    if (d.type === 'channel') pts = [pts[0], pts[1], this.third(d)];
+    else if (pts.length < 2 || this.third(d) == null || pts.length > 2) pts = pts;
+    else pts = pts.concat([this.third(d)]);
+    return pts.filter((q) => q).map((q) => ({ x: this.t2x(q.t), y: this.p2y(q.p) }));
+  }
   hpts(d, P) {
     if (d.type !== 'rect') return P;
     const l = Math.min(P[0].x, P[1].x), r = Math.max(P[0].x, P[1].x), t = Math.min(P[0].y, P[1].y), b = Math.max(P[0].y, P[1].y), mx = (l + r) / 2, my = (t + b) / 2;
     return [{ x: l, y: t }, { x: r, y: t }, { x: r, y: b }, { x: l, y: b }, { x: mx, y: t }, { x: r, y: my }, { x: mx, y: b }, { x: l, y: my }];
+  }
+  /* v108: صندوق النص على الشاشة حسب موضعه (داخل/فوق/تحت/يمين/شمال) — نفس الحساب للرسم واللمس.
+     لو النص مربوط برسمة (att) الموضع بيتحسب بالنسبة لحدود الرسمة، ولو لوحده بيتحسب حوالين نقطته. */
+  tbox(d) {
+    const ctx = this.ctx, fs = Math.max(1, +d.fs || 13);
+    ctx.font = '600 ' + fs + 'px sans-serif';
+    const tw = ctx.measureText(d.text || '').width, pad = 4, hh = Math.max(fs + 9, 16), pos = d.tpos || 'inside';
+    const box = (x, y, anchor) => ({ x, y, w: tw + 2 * pad, h: hh, a: anchor, fs, tw, pad });
+    if (d.att) {
+      const A = this.drawings.find((x) => x && String(x.id) === String(d.att));
+      if (A) {
+        const P = this.scr(A).filter((q) => q.x != null && q.y != null);
+        if (P.length) {
+          const xs = P.map((q) => q.x), ys = P.map((q) => q.y);
+          const l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys), cx = (l + r) / 2, cy = (t + b) / 2;
+          if (pos === 'above') return box(cx - tw / 2 - pad, t - hh - 6, { x: cx, y: t });
+          if (pos === 'below') return box(cx - tw / 2 - pad, b + 6, { x: cx, y: b });
+          if (pos === 'right') return box(r + 8, cy - hh / 2, { x: r, y: cy });
+          if (pos === 'left') return box(l - tw - 2 * pad - 8, cy - hh / 2, { x: l, y: cy });
+          return box(cx - tw / 2 - pad, cy - hh / 2, { x: cx, y: cy });
+        }
+      }
+    }
+    const P = this.scr(d), a = P[0]; if (!a || a.x == null || a.y == null) return null;
+    const G = 10;
+    if (pos === 'above') return box(a.x - tw / 2 - pad, a.y - hh - G, a);
+    if (pos === 'below') return box(a.x - tw / 2 - pad, a.y + G, a);
+    if (pos === 'right') return box(a.x + G, a.y - hh / 2, a);
+    if (pos === 'left') return box(a.x - tw - 2 * pad - G, a.y - hh / 2, a);
+    return box(a.x - tw / 2 - pad, a.y - hh / 2, a);
+  }
+  /* موضع النص الملزق برسمة (عنوان): داخل/فوق/تحت/يمين/شمال حسب حدود الرسمة */
+  labelPos(d, P, W) {
+    const pos = d.lpos || 'inside';
+    if (d.type === 'hline' || d.type === 'vline') {
+      const a = P[0]; if (!a) return null;
+      const cx = d.type === 'hline' ? (W || 0) / 2 : a.x, cy = a.y;
+      if (pos === 'above') return { x: cx, y: cy - 18, al: 'center' };
+      if (pos === 'below') return { x: cx, y: cy + 18, al: 'center' };
+      if (pos === 'right') return { x: a.x + 12, y: cy, al: 'left' };
+      if (pos === 'left') return { x: a.x - 12, y: cy, al: 'right' };
+      return { x: cx, y: cy - 16, al: 'center' };
+    }
+    const xs = P.map((q) => q.x).filter((v) => v != null), ys = P.map((q) => q.y).filter((v) => v != null);
+    if (!xs.length || !ys.length) return null;
+    const l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys), cx = (l + r) / 2, cy = (t + b) / 2;
+    if (pos === 'above') return { x: cx, y: t - 14, al: 'center' };
+    if (pos === 'below') return { x: cx, y: b + 14, al: 'center' };
+    if (pos === 'right') return { x: r + 8, y: cy, al: 'left' };
+    if (pos === 'left') return { x: l - 8, y: cy, al: 'right' };
+    return { x: cx, y: cy, al: 'center' };
   }
   rectResize(dr, dx, dy) {
     const o = dr.orig, h = dr.h; let l = Math.min(o[0].x, o[1].x), r = Math.max(o[0].x, o[1].x), t = Math.min(o[0].y, o[1].y), b = Math.max(o[0].y, o[1].y);
@@ -378,7 +464,7 @@ class Pane {
       for (let h = 0; h < P.length; h++) if (d.type !== 'hline' && d.type !== 'vline' && d.type !== 'text' && d.type !== 'rect' && Math.hypot(P[h].x - x, P[h].y - y) < R) return { d, h };
       const t = d.type, a = P[0], b = P[1];
       if (t === 'hline' && Math.abs(a.y - y) < LT) return { d, h: -1 };
-      if (t === 'text' && x > a.x - 8 && x < a.x + (d.text || '').length * (d.fs || 13) * 0.65 + 14 && Math.abs(a.y - y) < (d.fs || 13) / 2 + 12) return { d, h: -1 };
+      if (t === 'text') { const b = this.tbox(d); if (b && x >= b.x - 5 && x <= b.x + b.w + 5 && y >= b.y - 5 && y <= b.y + b.h + 5) return { d, h: -1 }; }
       if (t === 'vline' && Math.abs(a.x - x) < LT) return { d, h: -1 };
       if (this.isLineT(t) && this.lines(d, P, 3000).some((q) => segDist(x, y, q[0], q[1], q[2], q[3]) < LT)) return { d, h: -1 };
       if (t === 'pos') { const c = P[2] || a; if (x >= Math.min(a.x, b.x) - 4 && x <= Math.max(a.x, b.x) + 4 && y >= Math.min(a.y, b.y, c.y) - 4 && y <= Math.max(a.y, b.y, c.y) + 4) return { d, h: -1 }; }
@@ -406,7 +492,7 @@ class Pane {
       if (!inPlot(x, y)) { if (!(this.draft && S.tool !== 'select')) return; const sz = this.plotSize(); x = Math.max(1, Math.min(x, sz.w - 1)); y = Math.max(1, Math.min(y, sz.h - 1)); }
       if (S.tool === 'select') {
         { const key = symKey(this.sym), W0 = this.plotSize().w; const al = S.alerts.find((q) => q.key === key && !q.done && x > W0 - 120 && Math.abs(y - (this.p2y(q.price) ?? -999)) < 18);
-          if (al) { e.preventDefault(); e.stopPropagation(); if (confirm('مسح التنبيه عند ' + fmtP(al.price) + '؟')) { S.alerts = S.alerts.filter((q) => q.id !== al.id); saveAlerts(); renderAlerts(); S.panes.forEach((q) => (q.sig = null)); toast('اتمسح التنبيه'); } return; } }
+          if (al) { e.preventDefault(); e.stopPropagation(); uiConfirm('مسح التنبيه', 'تنبيه السعر عند ' + fmtP(al.price) + ' — يتمسح؟', 'امسح', () => { S.alerts = S.alerts.filter((q) => q.id !== al.id); saveAlerts(); renderAlerts(); S.panes.forEach((q) => (q.sig = null)); toast('اتمسح التنبيه'); }); return; } }
         let h = this.hit(x, y);
         if (!h && this.sel && this.moveMode) h = { d: this.sel, h: -1 };
         this.pend = null;
@@ -427,7 +513,7 @@ class Pane {
     this.place = (x, y) => {
       const tool = S.tool, pt = this.snap(x, y); if (pt.t == null || pt.p == null) return;
       if (tool === 'hline' || tool === 'vline') { this.add({ type: tool, pts: [pt], color: S.color }); return; }
-      if (tool === 'text') { const tx = prompt('اكتب النص'); if (tx) this.add({ type: 'text', pts: [pt], text: tx, color: S.color }); else endTool(); return; }
+      if (tool === 'text') { const att = (this.sel && this.sel.type !== 'text') ? this.sel.id : null; if (window.DTXT) window.DTXT.open(this, pt, att); else { const tx = prompt('اكتب النص'); if (tx) this.add({ type: 'text', pts: [pt], text: tx, color: S.color, att }); else endTool(); } return; }
       if (tool === 'alert') { addAlert(this.sym, pt.p, this.lastPx()); endTool(); this.sig = null; return; }
       if (this.draft) { this.draft.pts[1] = pt; this.finish(); return; }
       this.draft = { type: tool, pts: [pt, pt], color: S.color, sx: x, sy: y, down: !this.tap }; this.sig = null; updateHint();
@@ -441,6 +527,12 @@ class Pane {
         const d = dr.d;
         const mv = (k) => ({ t: this.x2t(dr.orig[k].x + dx), p: this.y2p(dr.orig[k].y + dy) });
         if (d.type === 'rect' && dr.h >= 0) { this.rectResize(dr, dx, dy); this.sig = null; return; }
+        /* v108: سحب دايرة عرض القناة بيغيّر العرض بالسعر (cw) وبيفضل محفوظ */
+        if (d.type === 'channel' && dr.h === 2) {
+          const np = this.y2p(dr.orig[2].y + dy);
+          if (np != null && isFinite(np)) d.cw = np - d.pts[0].p;
+          this.sig = null; return;
+        }
         if (dr.h >= 0) d.pts[dr.h] = (d.type === 'hline' || d.type === 'vline') ? d.pts[0] : mv(dr.h);
         else d.pts = d.pts.map((_, k) => mv(k));
         if (d.type === 'hline') { d.pts[0] = { t: d.pts[0].t, p: this.y2p(dr.orig[0].y + dy) }; }
@@ -451,7 +543,11 @@ class Pane {
     });
     const up = (e) => {
       if (this.cd) { const cd = this.cd; this.cd = null; setTimeout(() => (this._blocking = false), 0);
-        if (e.type === 'pointerup' && !cd.moved && Date.now() - cd.t < 600) { if (!this.curSet) { this.curSet = true; const sz = this.plotSize(); this.cur = { x: Math.max(1, Math.min(sz.w - 1, cd.sx)), y: Math.max(1, Math.min(sz.h - 1, cd.sy)) }; if (this.draft) { this.draft.pts[1] = this.snap(this.cur.x, this.cur.y); } else if (S.tool !== 'select' && !this.rp) { this.place(this.cur.x, this.cur.y); } this.sig = null; } else this.curConfirm(); }
+        if (e.type === 'pointerup' && !cd.moved && Date.now() - cd.t < 600) {
+          /* v108: نقرة تانية في مكان تاني بتحط النقطة هناك (زي تريدنج فيو) بدل ما تثبّت الكروس هير القديم */
+          const cp = this.curPos(), far = Math.hypot(cd.sx - cp.x, cd.sy - cp.y) > 12;
+          if (!this.curSet || far) { this.curSet = true; const sz = this.plotSize(); this.cur = { x: Math.max(1, Math.min(sz.w - 1, cd.sx)), y: Math.max(1, Math.min(sz.h - 1, cd.sy)) }; if (S.tool !== 'select' && !this.rp) { this.place(this.cur.x, this.cur.y); } this.sig = null; } else this.curConfirm();
+        }
         return; }
       if (this.tap) { const tp = this.tap; this.tap = null; if (e.type === 'pointerup' && !tp.moved && Date.now() - tp.t < 600 && S.tool !== 'select') { this.tap = {}; this.place(tp.x, tp.y); this.tap = null; } return; }
       if (!this.drag && this.pend) { const { x, y } = rel(e); if (Math.hypot(x - this.pend.x, y - this.pend.y) < 8) { this.sel = this.pend.d; try { navigator.vibrate && navigator.vibrate(12); } catch (er) {} this.sig = null; syncSel(); } this.pend = null; return; }
@@ -491,15 +587,67 @@ class Pane {
     ctx.save(); ctx.strokeStyle = up ? '#26a69a' : '#ef5350'; ctx.lineWidth = 1; ctx.setLineDash([]);
     ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); ctx.restore();
   }
-  add(d) { d.id = uid(); this.drawings.push(d); this.sel = d; this.saveDr(); this.sig = null; endTool(); syncSel(); }
+  /* v108: كل رسمة جديدة بتاخد الافتراضيات المحفوظة (السمك/النمط/حجم النص/الموضع/المحاذاة)،
+     وبعدين قالب الرسم الافتراضي لو موجود لنفس النوع. */
+  add(d) {
+    d.id = uid();
+    this.styleNew(d);
+    this.drawings.push(d); this.sel = d; this.saveDr(); this.sig = null; endTool(); syncSel();
+  }
+  styleNew(d) {
+    if (!d) return d;
+    if (d.type === 'text') {
+      if (d.fs == null) d.fs = S.drD.fs;
+      if (d.tpos == null) d.tpos = S.drD.tpos;
+      if (d.tal == null) d.tal = S.drD.tal;
+      if (d.nobg == null) d.nobg = true;
+    } else {
+      if (d.w == null) d.w = S.drD.w;
+      if (d.ds == null) d.ds = S.drD.ds;
+      if (d.lpos == null) d.lpos = S.drD.lpos;
+    }
+    try { if (window.DRTPL) window.DRTPL.applyDefault(d); } catch (e) {}
+    return d;
+  }
   finish() {
     const dr = this.draft; this.draft = null; this.sig = null;
     if (dr.type === 'measure') { this.meas = dr; endTool(); return; }
-    const t3 = this.third(dr.type, dr.pts); if (t3) dr.pts = [dr.pts[0], dr.pts[1], t3];
+    const t3 = this.third(dr); if (t3 && dr.type !== 'channel') dr.pts = [dr.pts[0], dr.pts[1], t3];
     this.add({ type: dr.type, pts: dr.pts, color: dr.color });
   }
-  delSel() { if (!this.sel) return; this.drawings = this.drawings.filter((d) => d !== this.sel); this.sel = null; this.moveMode = false; this.saveDr(); this.sig = null; syncSel(); }
-  clearAll() { if (!this.drawings.length || !confirm('مسح كل الرسومات على ' + this.sym.s + '؟')) return; this.drawings = []; this.sel = null; this.moveMode = false; this.saveDr(); this.sig = null; try { syncSel(); } catch (e) {} }
+  /* v108: الحذف على الرسمة المحددة بس — بالمرجع وبالـid، وبنسجّل الـid في المحذوفات
+     عشان المزامنة ما ترجّعهاش تاني. */
+  delSel() { return this.del(this.sel); }
+  del(d) {
+    if (!d) return false;
+    const i = this.drawings.indexOf(d);
+    if (i < 0) return false;
+    this.drawings.splice(i, 1);
+    this.tomb(d);
+    /* v108: النص المرتبط بالرسمة بيمشي معاها */
+    const kids = this.drawings.filter((x) => x && x.att && String(x.att) === String(d.id));
+    kids.forEach((k) => { const j = this.drawings.indexOf(k); if (j >= 0) { this.drawings.splice(j, 1); this.tomb(k); } });
+    if (this.sel === d) this.sel = null;
+    this.moveMode = false; this.draft = null; this.pend = null; this.drag = null;
+    this.saveDr(); this.sig = null; try { syncSel(); } catch (e) {}
+    return true;
+  }
+  tomb(d) {
+    if (!d || !d.id) return;
+    const k = '_drt:' + symKey(this.sym);
+    const a = store.get(k, []) || [];
+    a.push({ id: String(d.id), at: Date.now() });
+    store.set(k, a.slice(-500));
+  }
+  clearAll() {
+    if (!this.drawings.length) return;
+    const p = this, n = this.drawings.length;
+    uiConfirm('مسح كل الرسومات', `هتمسح ${n} رسمة على ${this.sym.s}. لو غلطت ارجع بـ↶ تراجع.`, 'امسح الكل', () => {
+      p.drawings.forEach((d) => p.tomb(d));
+      p.drawings = []; p.sel = null; p.moveMode = false; p.saveDr(); p.sig = null; try { syncSel(); } catch (e) {}
+      toast('اتمسحت الرسومات');
+    });
+  }
 
   /* ---- render loop ---- */
   loop() {
@@ -561,12 +709,12 @@ class Pane {
     else if (d.type === 'vline') { ctx.beginPath(); ctx.moveTo(a.x, 0); ctx.lineTo(a.x, 4000); ctx.stroke(); if (sel) { ctx.fillStyle = '#131722'; ctx.beginPath(); ctx.arc(a.x, 40, 5, 0, 7); ctx.fill(); ctx.stroke(); } }
     else if (this.isLineT(d.type)) {
       const L = this.lines(d, P, W); ctx.beginPath(); L.forEach((q) => { ctx.moveTo(q[0], q[1]); ctx.lineTo(q[2], q[3]); }); ctx.stroke();
-      if (d.type === 'channel') { ctx.globalAlpha = d.fa == null ? 0.1 : d.fa; ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); ctx.lineTo(L[0][2], L[0][3]); ctx.lineTo(L[1][2], L[1][3]); ctx.lineTo(L[1][0], L[1][1]); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo((L[0][0] + L[1][0]) / 2, (L[0][1] + L[1][1]) / 2); ctx.lineTo((L[0][2] + L[1][2]) / 2, (L[0][3] + L[1][3]) / 2); ctx.stroke(); ctx.setLineDash([]); }
+      if (d.type === 'channel') { ctx.globalAlpha = d.fa == null ? 0.1 : d.fa; ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); ctx.lineTo(L[0][2], L[0][3]); ctx.lineTo(L[1][2], L[1][3]); ctx.lineTo(L[1][0], L[1][1]); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; if (d.mid !== false) { ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo((L[0][0] + L[1][0]) / 2, (L[0][1] + L[1][1]) / 2); ctx.lineTo((L[0][2] + L[1][2]) / 2, (L[0][3] + L[1][3]) / 2); ctx.stroke(); ctx.setLineDash([]); } }
       if (d.type === 'arrow') { const ang = Math.atan2(b.y - a.y, b.x - a.x); ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - 14 * Math.cos(ang - 0.4), b.y - 14 * Math.sin(ang - 0.4)); ctx.lineTo(b.x - 14 * Math.cos(ang + 0.4), b.y - 14 * Math.sin(ang + 0.4)); ctx.closePath(); ctx.fill(); }
       handles();
     }
     else if (d.type === 'pos') {
-      const c = P[2] || { x: b.x, y: a.y }, x1 = Math.min(a.x, b.x), w = Math.max(Math.abs(b.x - a.x), 30), tp = d.pts[1].p, ep = d.pts[0].p, sp = (d.pts[2] || this.third('pos', d.pts)).p, long = tp >= ep;
+      const c = P[2] || { x: b.x, y: a.y }, x1 = Math.min(a.x, b.x), w = Math.max(Math.abs(b.x - a.x), 30), tp = d.pts[1].p, ep = d.pts[0].p, sp = (d.pts[2] || this.third(d)).p, long = tp >= ep;
       const rr = Math.abs(tp - ep) / Math.max(Math.abs(ep - sp), 1e-12), pc = (v) => ((v - ep) / ep * 100 >= 0 ? '+' : '') + ((v - ep) / ep * 100).toFixed(2) + '%';
       ctx.globalAlpha = d.fa == null ? 0.2 : d.fa; ctx.fillStyle = '#26a69a'; ctx.fillRect(x1, Math.min(a.y, b.y), w, Math.abs(b.y - a.y)); ctx.fillStyle = '#ef5350'; ctx.fillRect(x1, Math.min(a.y, c.y), w, Math.abs(c.y - a.y)); ctx.globalAlpha = 1;
       ctx.lineWidth = 1.2; ctx.strokeStyle = '#26a69a'; ctx.strokeRect(x1, Math.min(a.y, b.y), w, Math.abs(b.y - a.y)); ctx.strokeStyle = '#ef5350'; ctx.strokeRect(x1, Math.min(a.y, c.y), w, Math.abs(c.y - a.y));
@@ -581,10 +729,21 @@ class Pane {
       const dur = secs >= 86400 ? (secs / 86400).toFixed(1) + ' يوم' : secs >= 3600 ? (secs / 3600).toFixed(1) + ' ساعة' : Math.round(secs / 60) + ' دقيقة';
       tag(ctx, `${dp >= 0 ? '+' : ''}${fmtP(dp)} (${pct.toFixed(2)}%) | ${Math.abs(bars)} شمعة | ${dur}`, (a.x + b.x) / 2, Math.min(a.y, b.y) - 12, up ? '#26a69a' : '#ef5350', 'center');
     }
-    else if (d.type === 'text') { const fs = d.fs || 13; ctx.font = '600 ' + fs + 'px sans-serif'; const w = ctx.measureText(d.text).width + 12, hh = fs + 9; if (d.nobg !== true) { ctx.fillStyle = 'rgba(19,23,34,.8)'; ctx.fillRect(a.x - 4, a.y - hh / 2, w, hh); ctx.strokeStyle = col; ctx.lineWidth = sel ? 2 : 1; ctx.strokeRect(a.x - 4, a.y - hh / 2, w, hh); } ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(d.text, a.x + 2, a.y); }
+    else if (d.type === 'text') {
+      /* v108: النص بيترسم حسب موضعه (داخل/فوق/تحت/يمين/شمال) ومحاذاته، والحجم من إعدادات الرسم */
+      const B = this.tbox(d); if (!B) { ctx.shadowBlur = 0; ctx.setLineDash([]); return; }
+      if (d.nobg !== true) { ctx.fillStyle = 'rgba(19,23,34,.8)'; ctx.fillRect(B.x, B.y, B.w, B.h); ctx.strokeStyle = col; ctx.lineWidth = sel ? 2 : 1; ctx.strokeRect(B.x, B.y, B.w, B.h); }
+      else if (sel) { ctx.setLineDash([4, 3]); ctx.strokeStyle = hexA(base, 0.75); ctx.lineWidth = 1; ctx.strokeRect(B.x, B.y, B.w, B.h); ctx.setLineDash([]); }
+      const al = d.tal || 'center';
+      ctx.fillStyle = col; ctx.textAlign = al === 'left' ? 'left' : al === 'right' ? 'right' : 'center'; ctx.textBaseline = 'middle';
+      const tx = al === 'left' ? B.x + B.pad : al === 'right' ? B.x + B.w - B.pad : B.x + B.w / 2;
+      ctx.fillText(d.text || '', tx, B.y + B.h / 2);
+      /* نص صغير جدا (1px) ما يضيعش: نقطة مرساة رفيعة على مكان النص */
+      if (B.fs < 8) { ctx.fillStyle = hexA(base, 0.9); ctx.beginPath(); ctx.arc(B.a.x, B.a.y, 2.5, 0, 7); ctx.fill(); }
+    }
     ctx.shadowBlur = 0; ctx.setLineDash([]);
     if (d.pl && (d.type === 'trend' || d.type === 'ray' || d.type === 'arrow' || d.type === 'channel' || d.type === 'fork')) P.slice(0, d.type === 'channel' || d.type === 'fork' ? 3 : 2).forEach((q, k) => tag(ctx, fmtP(d.pts[k].p), q.x, q.y - 14, base, 'center'));
-    if (d.label && d.type !== 'text') { const q = d.type === 'hline' ? { x: W / 2, y: a.y } : d.type === 'vline' ? { x: a.x, y: 60 } : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; tag(ctx, d.label, q.x, q.y - 16, base, 'center'); }
+    if (d.label && d.type !== 'text') { const q = this.labelPos(d, P, W); if (q) tag(ctx, d.label, q.x, q.y, base, q.al); }
   }
   dispose() { this.alive = false; cancelAnimationFrame(this.raf); this.stopLive(); this.exitReplay(true); this.ro.disconnect(); this.chart.remove(); ['rsi', 'macd', 'stoch', 'atr'].forEach((k) => this['ch_' + k] && this['ch_' + k].remove()); this.el.remove(); }
 }
@@ -654,6 +813,14 @@ function setLayout(l) { S.layout = l; store.set('layout', l); buildPanes(); }
 /* modals */
 function modal(html, onMount) { $('#modalBox').innerHTML = html; $('#modal').hidden = false; onMount && onMount($('#modalBox')); }
 function closeModal() { $('#modal').hidden = true; }
+/* v108: تأكيد جوه التطبيق — confirm() بيرجّع false في WebView تطبيق أندرويد فمكانش ينفع يأكد حاجة */
+function uiConfirm(title, msg, okText, onYes) {
+  modal(`<div class="mh"><b>${title}</b><span style="flex:1"></span><button class="btn" id="ucNo">إلغاء</button></div><div class="mb"><div class="tg"><span>${msg}</span></div><div class="tg"><span></span><button class="btn s" id="ucYes">${okText || 'تم'}</button></div></div>`, (bx) => {
+    const no = bx.querySelector('#ucNo'), yes = bx.querySelector('#ucYes');
+    if (no) no.onclick = closeModal;
+    if (yes) yes.onclick = () => { closeModal(); try { onYes && onYes(); } catch (e) {} };
+  });
+}
 $('#modal').addEventListener('pointerdown', (e) => { if (e.target.id === 'modal') closeModal(); });
 const STOCKS = [['AAPL', 'Apple'], ['MSFT', 'Microsoft'], ['GOOGL', 'Alphabet'], ['AMZN', 'Amazon'], ['NVDA', 'Nvidia'], ['TSLA', 'Tesla'], ['META', 'Meta'], ['NFLX', 'Netflix'], ['AMD', 'AMD'], ['^GSPC', 'S&P 500'], ['^IXIC', 'Nasdaq'], ['^DJI', 'Dow Jones'], ['COMI.CA', 'CIB مصر (EGX)'], ['HRHO.CA', 'هيرميس (EGX)'], ['TMGH.CA', 'طلعت مصطفى (EGX)'], ['EAST.CA', 'الشرقية للدخان (EGX)'], ['SWDY.CA', 'السويدي (EGX)'], ['ORAS.CA', 'أوراسكوم (EGX)'], ['ABUK.CA', 'أبوقير للأسمدة (EGX)'], ['FWRY.CA', 'فوري (EGX)'], ['ETEL.CA', 'المصرية للاتصالات (EGX)'], ['EFIH.CA', 'إي فاينانس (EGX)'], ['PHDC.CA', 'بالم هيلز (EGX)'], ['MNHD.CA', 'مدينة نصر (EGX)'], ['GC=F', 'الذهب (COMEX)']];
 let universe = null;
@@ -719,7 +886,7 @@ function openInd() {
       if (t.dataset.gear) { const sp = $('#sp_' + t.dataset.gear, bx); sp.hidden = !sp.hidden; }
       if (t.dataset.reset) { reset(by(t.dataset.reset)); done(); toast('رجعت الإعدادات الافتراضية'); }
     });
-    $('#resetAll').onclick = () => { if (!confirm('رجّع كل إعدادات المؤشرات للافتراضي؟')) return; SC.forEach(reset); done(); toast('رجعت كل الإعدادات الافتراضية'); };
+    $('#resetAll').onclick = () => { uiConfirm('إعدادات المؤشرات', 'رجّع كل إعدادات المؤشرات للافتراضي؟', 'رجّع', () => { SC.forEach(reset); done(); toast('رجعت كل الإعدادات الافتراضية'); }); };
     $('#mc').onclick = closeModal;
   });
 }
@@ -779,7 +946,7 @@ function renderPaper(soft) {
   <button class="btn" id="pReset">إعادة ضبط الحساب (10,000$)</button><div class="muted">مع وضع الإعادة (Replay) تقدر تتمرن على صفقات تجريبية من الماضي.</div>`;
   $('#pBuy').onclick = () => openPos('long'); $('#pSell').onclick = () => openPos('short');
   $$('[data-close]', n).forEach((b) => b.onclick = () => closePos(b.dataset.close));
-  $('#pReset').onclick = () => { if (confirm('إعادة ضبط الحساب التجريبي؟')) { S.paper = { cash: 10000, pos: [], hist: [] }; savePaper(); renderPaper(); S.panes.forEach((x) => (x.sig = null)); } };
+  $('#pReset').onclick = () => { uiConfirm('الحساب التجريبي', 'إعادة ضبط الحساب التجريبي؟', 'اضبط', () => { S.paper = { cash: 10000, pos: [], hist: [] }; savePaper(); renderPaper(); S.panes.forEach((x) => (x.sig = null)); }); };
 }
 
 
@@ -850,6 +1017,7 @@ function openDrawOpts(p) {
   const row = (l, h) => `<div class="tg"><span>${l}</span>${h}</div>`, chk = (id, l, v) => `<div class="tg"><label><input type="checkbox" id="${id}" ${v ? 'checked' : ''}> ${l}</label></div>`;
   const ds = d.ds == null ? (d.dash ? 1 : 0) : d.ds;
   let h = `<div class="muted">${TYPE_NAME[T] || T}</div>`;
+  if (window.DRTPL) { try { h += DRTPL.sectionHTML(d); } catch (e) {} }
   h += row('اللون', `<input type="color" id="do_c" value="${toHex(d.color)}">`);
   h += row('شفافية الخط', `<input type="range" id="do_la" min="0.1" max="1" step="0.05" value="${d.la == null ? 1 : d.la}">`);
   if (T !== 'text') { h += row('سمك الخط', `<input type="range" id="do_w" min="${hasFill ? 0 : 0.5}" max="6" step="0.5" value="${d.w == null ? 1.5 : d.w}">`); h += row('نمط الخط', `<select id="do_ds"><option value="0" ${ds === 0 ? 'selected' : ''}>متصل</option><option value="1" ${ds === 1 ? 'selected' : ''}>متقطع</option><option value="2" ${ds === 2 ? 'selected' : ''}>منقط</option></select>`); }
@@ -857,8 +1025,24 @@ function openDrawOpts(p) {
   if (canExt) h += chk('do_exl', 'مد لليسار', d.exl) + chk('do_exr', 'مد لليمين', T === 'ray' ? d.exr !== false : d.exr);
   if (T === 'fib' || T === 'fibext') h += chk('do_exr', 'مد الخطوط لليمين', d.exr) + chk('do_np', 'إظهار الأسعار على المستويات', d.np !== false);
   if (canPl && T !== 'fib' && T !== 'fibext') h += chk('do_pl', 'إظهار الأسعار', T === 'hline' ? d.pl !== false : !!d.pl);
-  if (T === 'text') { h += row('النص', `<input type="text" class="in" id="do_tx" value="${(d.text || '').replace(/"/g, '&quot;')}">`); h += row('حجم الخط', `<input type="range" id="do_fs" min="9" max="40" step="1" value="${d.fs || 13}">`); h += chk('do_bg', 'خلفية وإطار', d.nobg !== true); }
-  else h += row('عنوان (نص على الرسمة)', `<input type="text" class="in" id="do_lb" value="${(d.label || '').replace(/"/g, '&quot;')}">`);
+  if (T === 'text') {
+    h += row('النص', `<input type="text" class="in" id="do_tx" value="${(d.text || '').replace(/"/g, '&quot;')}">`);
+    h += row('حجم الخط', `<input type="range" id="do_fs" min="1" max="72" step="1" value="${d.fs == null ? S.drD.fs : d.fs}"><b class="fsv" id="do_fsv" style="min-width:34px;text-align:center">${d.fs == null ? S.drD.fs : d.fs}px</b>`);
+    h += row('موضع الكتابة', `<select id="do_tpos">${DR_POS.map(([k, n]) => `<option value="${k}" ${(d.tpos || 'inside') === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`);
+    h += row('محاذاة النص', `<select id="do_tal">${DR_AL.map(([k, n]) => `<option value="${k}" ${(d.tal || 'center') === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`);
+    h += chk('do_bg', 'خلفية وإطار', d.nobg !== true);
+  }
+  else {
+    h += row('عنوان (نص على الرسمة)', `<input type="text" class="in" id="do_lb" value="${(d.label || '').replace(/"/g, '&quot;')}">`);
+    h += row('موضع العنوان', `<select id="do_lpos">${DR_POS.map(([k, n]) => `<option value="${k}" ${(d.lpos || 'inside') === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`);
+  }
+  if (T === 'channel') {
+    const cw = p.chanW(d);
+    h += `<div class="muted">القناة المتوازية</div>`;
+    h += row('عرض القناة (بالسعر)', `<input type="number" class="in" id="do_cw" step="any" value="${+cw.toFixed(6)}">`);
+    h += `<div class="tg"><span>ضبط سريع</span><span><button class="tb" id="do_cwHalf">نصّف</button> <button class="tb" id="do_cwDbl">ضاعف</button> <button class="tb" id="do_cwFlip">اعكس</button></span></div>`;
+    h += chk('do_mid', 'خط المنتصف المتقطع', d.mid !== false);
+  }
   if (T === 'fib' || T === 'fibext') { h += `<div class="muted">المستويات</div><div id="do_lv">${fibAll(d).map((l, k) => `<div class="tg lvr"><input type="checkbox" data-lv="${k}" data-f="on" ${l.on ? 'checked' : ''}><input type="number" class="in" step="any" data-lv="${k}" data-f="v" value="${l.v}"><input type="color" data-lv="${k}" data-f="c" value="${l.c}"><button class="tb" data-lvdel="${k}">✕</button></div>`).join('')}</div><div class="tg"><button class="tb" id="lvAdd">+ مستوى</button><button class="tb" id="lvReset">↺ الافتراضي</button></div>`; }
   const tz = (t) => { const x = new Date(t * 1000), z = (n) => String(n).padStart(2, '0'); return `${x.getFullYear()}-${z(x.getMonth() + 1)}-${z(x.getDate())}T${z(x.getHours())}:${z(x.getMinutes())}`; };
   const PN = T === 'pos' ? ['الدخول', 'الهدف', 'الوقف'] : T === 'fork' ? ['البداية', 'النقطة 2', 'النقطة 3'] : T === 'channel' ? ['نقطة 1', 'نقطة 2', 'عرض القناة'] : ['النقطة 1', 'النقطة 2'];
@@ -871,7 +1055,17 @@ function openDrawOpts(p) {
       d.color = g('do_c').value; d.la = +g('do_la').value; if (g('do_w')) d.w = +g('do_w').value; if (g('do_ds')) { d.ds = +g('do_ds').value; delete d.dash; }
       if (g('do_f')) d.fa = +g('do_f').value; if (g('do_fc')) d.fc = g('do_fc').value;
       if (g('do_exl')) d.exl = g('do_exl').checked; if (g('do_exr')) d.exr = g('do_exr').checked; if (g('do_np')) d.np = g('do_np').checked; if (g('do_pl')) d.pl = g('do_pl').checked;
-      if (g('do_tx')) d.text = g('do_tx').value || d.text; if (g('do_fs')) d.fs = +g('do_fs').value; if (g('do_bg')) d.nobg = !g('do_bg').checked; if (g('do_lb')) d.label = g('do_lb').value;
+      if (g('do_tx')) d.text = g('do_tx').value || d.text;
+      if (g('do_fs')) { d.fs = +g('do_fs').value; S.drD.fs = d.fs; saveDrD(); const v = g('do_fsv'); if (v) v.textContent = d.fs + 'px'; }
+      if (g('do_bg')) d.nobg = !g('do_bg').checked;
+      if (g('do_lb')) d.label = g('do_lb').value;
+      if (g('do_tpos')) { d.tpos = g('do_tpos').value; S.drD.tpos = d.tpos; saveDrD(); }
+      if (g('do_tal')) { d.tal = g('do_tal').value; S.drD.tal = d.tal; saveDrD(); }
+      if (g('do_lpos')) { d.lpos = g('do_lpos').value; S.drD.lpos = d.lpos; saveDrD(); }
+      if (g('do_cw')) { const v = +g('do_cw').value; if (isFinite(v)) d.cw = v; }
+      if (g('do_mid')) d.mid = g('do_mid').checked;
+      if (g('do_w') && d.type !== 'text') { S.drD.w = d.w; saveDrD(); }
+      if (g('do_ds') && d.type !== 'text') { S.drD.ds = d.ds; saveDrD(); }
       d.locked = g('do_lk').checked; upd();
     };
     bx.addEventListener('input', (e) => { if (!e.target.dataset.lv && !e.target.dataset.pt) ap(); }); bx.addEventListener('change', (e) => {
@@ -889,6 +1083,10 @@ function openDrawOpts(p) {
       if (t.id === 'doBack') { p.drawings = [d].concat(p.drawings.filter((x) => x !== d)); upd(); toast('اتنقلت ورا'); }
       if (t.id === 'doDup') { closeModal(); p.dupSel(); }
       if (t.id === 'doDel') { closeModal(); p.delSel(); }
+      if (t.id === 'do_cwHalf') { d.cw = p.chanW(d) / 2; upd(); closeModal(); openDrawOpts(p); }
+      if (t.id === 'do_cwDbl') { d.cw = p.chanW(d) * 2; upd(); closeModal(); openDrawOpts(p); }
+      if (t.id === 'do_cwFlip') { d.cw = -p.chanW(d); upd(); closeModal(); openDrawOpts(p); }
+      if (window.DRTPL && t.id && t.id.indexOf('drT') === 0) { DRTPL.onClick(t, p, d); }
     });
     $('#mc').onclick = closeModal;
   });
