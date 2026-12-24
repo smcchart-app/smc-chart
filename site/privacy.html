@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سياسة الخصوصية — SMC Chart</title>
+<meta name="description" content="إيه اللي بيتخزن على جهازك، إيه اللي بيتخزن في حسابك (الإيميل، كلمة سر مشفّرة، الرسومات والمفضلة)، ليه، فين (Cloudflare D1)، وإزاي تمسح حسابك وبياناتك.">
+<link rel="canonical" href="https://smc-chart-6oa.pages.dev/site/privacy.html">
+<meta name="theme-color" content="#0b0e14">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SMC Chart">
+<meta property="og:title" content="سياسة الخصوصية — SMC Chart">
+<meta property="og:description" content="إيه اللي بيتخزن على جهازك، إيه اللي بيتخزن في حسابك (الإيميل، كلمة سر مشفّرة، الرسومات والمفضلة)، ليه، فين (Cloudflare D1)، وإزاي تمسح حسابك وبياناتك.">
+<meta property="og:url" content="https://smc-chart-6oa.pages.dev/site/privacy.html">
+<meta property="og:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ar_AR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="سياسة الخصوصية — SMC Chart">
+<meta name="twitter:description" content="إيه اللي بيتخزن على جهازك، إيه اللي بيتخزن في حسابك (الإيميل، كلمة سر مشفّرة، الرسومات والمفضلة)، ليه، فين (Cloudflare D1)، وإزاي تمسح حسابك وبياناتك.">
+<meta name="twitter:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="index.html"><img class="logo" src="logo.svg" alt="" width="28" height="28">SMCChart</a>
+  <button class="navtog" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="navlinks"><span></span><span></span><span></span></button>
+  <nav class="navlinks" id="navlinks">
+    <a href="index.html">الرئيسية</a><a href="features.html">الأدوات</a><a href="indicators.html">المؤشرات</a><a href="learn/index.html">تعلّم</a><a href="download.html">التحميل</a><a href="faq.html">الأسئلة</a><a href="about.html">مين إحنا</a><a href="privacy.html" class=cur>الخصوصية</a>
+  </nav>
+  <a class="btn btn-primary btn-sm navdl" href="download.html">تحميل APK</a>
+</header>
+<script>
+(function(){
+  var t=document.querySelector('.navtog'), h=document.querySelector('.nav'), n=document.getElementById('navlinks');
+  if(!t||!n) return;
+  t.addEventListener('click',function(){
+    var open=h.classList.toggle('open');
+    t.setAttribute('aria-expanded',open?'true':'false');
+  });
+  n.addEventListener('click',function(e){ if(e.target.tagName==='A'){h.classList.remove('open');t.setAttribute('aria-expanded','false');} });
+})();
+</script>
+<main>
+<section class="phead">
+  <h1>سياسة الخصوصية</h1>
+  <p class="lead">إيه اللي بيتخزن على جهازك، إيه اللي بيتخزن في حسابك لو عملت حساب، إيه اللي بيطلع بره، وإزاي تمسح كل حاجة. مكتوبة بلغة واضحة من غير لف.</p>
+  <p class="tiny">آخر تحديث: 24 ديسمبر 2026</p>
+</section>
+
+<section class="sec">
+  <h2>١) اللي بيتخزن على جهازك (من غير حساب)</h2>
+  <ul class="ticks">
+    <li>المفضلة (⭐) والرموز اللي بتتابعها.</li>
+    <li>الرسومات والملاحظات اللي بتعملها على الشارت.</li>
+    <li>الأدوات والمؤشرات المثبتة وإعداداتها (ألوان، فترات، مستويات).</li>
+    <li>إعدادات الواجهة: الثيم، الفريم الافتراضي، وقائمة المراقبة.</li>
+  </ul>
+  <p>كل ده بيتخزن محليًا على جهازك (مخزن المتصفح/التطبيق). لو استخدمت الموقع كزائر من غير حساب، مفيش نسخة من البيانات دي بتوصل لأي سيرفر ومحدش يقدر يشوفها غيرك.</p>
+</section>
+
+<section class="sec">
+  <h2>٢) لو عملت حساب — إيه اللي بيتخزن على السيرفر</h2>
+  <p>الحساب اختياري: الشارت والأسعار مفتوحين للزائر، والحساب بيفتح الرسم والحفظ والمزامنة بين الأجهزة. اللي بيتخزن وقتها:</p>
+  <ul class="ticks">
+    <li><b>الإيميل:</b> عشان تدخل بيه وتستعيد كلمة السر لو نسيتها.</li>
+    <li><b>كلمة السر:</b> متخزنة <b>مشفّرة (hashed)</b> بخوارزمية PBKDF2-SHA256 مع مِلح عشوائي لكل حساب. النص الصريح لكلمة السر مش بيتخزن ومش بيتبعت لأي حد، ومحدش يقدر يقرأه — لا إحنا ولا أي طرف تاني.</li>
+    <li><b>بياناتك المتزامنة:</b> المفضلة، الرسومات، الإعدادات، والتنبيهات — عشان تفتح من أي جهاز وتلاقي شغلك.</li>
+    <li><b>بيانات أمان:</b> تاريخ التسجيل، تاريخ آخر دخول، عنوان IP، ووصف الجهاز (نوع المتصفح والنظام) لكل جلسة. الغرض منها حماية الحساب، تنبيهك عند دخول من جهاز جديد، ومنع محاولات الدخول المتكررة.</li>
+    <li><b>كوكي جلسة:</b> كوكي واحد (HttpOnly) بيفضل معاك ٣٠ يوم عشان تفضل داخل. الخروج منه بيلغيه.</li>
+  </ul>
+  <p><b>فين بتتخزن:</b> قاعدة البيانات على Cloudflare D1 (خدمة قواعد بيانات على شبكة Cloudflare)، والسيرفر اللي بيشغّل الحسابات على Cloudflare Workers/Pages. الخوادم بتاعة الخطة المجانية في الولايات المتحدة. مفيش نسخة من البيانات دي على أي خدمة تانية، ومفيش مشاركة أو بيع لأي طرف.</p>
+  <p><b>إيميلات الحساب:</b> رسالة تأكيد الإيميل ورابط استعادة كلمة السر بيتبعتوا عن طريق مزوّد الإرسال Brevo (وResend كبديل)، وبيحتاجوا إيميلك وبس. في المرحلة الحالية مزوّد الإرسال في وضع محدود، فمش كل العناوين بتوصلها الرسالة — وده مذكور في صفحة الأسئلة الشائعة.</p>
+</section>
+
+<section class="sec">
+  <h2>٣) اللي بيطلع بره جهازك</h2>
+  <p>الحاجات دي ضرورية لعمل الميزة، وكلها مذكورة بالتفصيل:</p>
+  <ul class="ticks">
+    <li><b>أسعار الكريبتو:</b> طلب بيانات الرمز بيروح لـBinance مباشرة (بيانات عامة، مفيش بيانات شخصية).</li>
+    <li><b>الأسهم والذهب:</b> الطلب بيعدّي على بروكسي خاص بينا لأن Yahoo مش بيسمح بالطلب المباشر من التطبيق/المتصفح في حالات كتير. البروكسي بياخد رمز الأصل بس، مش أي بيانات عنك.</li>
+    <li><b>الشات الذكي:</b> لما تكتب سؤال، بيتبعت لخدمة Groq عن طريق سيرفرنا: نص سؤالك + سياق الشارت (الرمز، الفريم، المؤشرات المفتوحة، ومناطق SMC الظاهرة). مفيش أي بيانات حساب أو محفظة بتتبعت.</li>
+    <li><b>إيميلات الحساب:</b> لو سجلت حساب، الإيميل بيروح لمزوّد الإرسال (Brevo، أو Resend كبديل) عشان يبعتلك رسالة التأكيد أو استعادة كلمة السر. مفيش أي محتوى تاني بيتبعت، ومفيش تتبّع إعلاني في الرسائل.</li>
+  </ul>
+</section>
+
+<section class="sec">
+  <h2>٤) اللي مش بنعمله</h2>
+  <ul class="ticks">
+    <li>مفيش تتبّع إعلاني ولا أدوات تحليل زوار من طرف تالت على الموقع.</li>
+    <li>مفيش بيع أو تأجير بيانات لأي طرف.</li>
+    <li>مفيش إيميلات تسويقية ولا رسايل على الإيميل غير رسايل الحساب الضرورية (تأكيد، استعادة كلمة سر).</li>
+    <li>مفيش تخزين دائم لمحادثات الشات الذكي على سيرفرنا — الرسالة بتتبعت لتوليد الرد وبس.</li>
+    <li>مفيش وصول لجهات الاتصال أو الموقع الجغرافي أو الصور على جهازك.</li>
+    <li>مفيش مطالبة بحساب عشان تشوف الشارت — الزائر بيشوف الأسعار ويغيّر الرمز والفريم عادي.</li>
+  </ul>
+</section>
+
+<section class="sec">
+  <h2>٥) مسح بياناتك وحسابك</h2>
+  <ul class="ticks">
+    <li><b>مسح محلي:</b> من التطبيق (Settings → Apps → SMC Chart → Storage → Clear data) أو من إعدادات المتصفح لنطاق الموقع. ده بيمسح نسخة الجهاز.</li>
+    <li><b>النسخ الاحتياطي:</b> قاعدة البيانات بيتعملها نسخ احتياطي دوري (تصدير مجدول) وCloudflare بيحفظ آخر ٣٠ يوم من التغييرات (Time Travel). النسخ دي للطوارئ فقط، الوصول ليها مقصور على صاحب الموقع، وبتتشال بعد المدة. معناها إن بيانات حساب اتحذف ممكن تفضل موجودة في نسخة احتياطية لحد ٣٠ يوم، وبعدها بتختفي.</li>
+    <li><b>تصدير بياناتك:</b> من جوه الشارت 👤 ← «تنزيل بياناتي (JSON)» — ملف فيه حسابك ورسوماتك ومفضلتك وإعداداتك وتنبيهاتك.</li>
+    <li><b>حذف الحساب:</b> من جوه الشارت اضغط 👤 ← «حذف الحساب وكل بياناتي» واكتب كلمة السر. ده بيمسح فورًا من قاعدة البيانات: الإيميل، كلمة السر المشفّرة، الرسومات، المفضلة، الإعدادات، التنبيهات، وكل جلسات الدخول. الحاجة الوحيدة اللي بتفضل هي <b>بصمة مشفّرة (hash) للإيميل</b> في قائمة الحسابات المحذوفة، ودي مش بترجّع أي بيانات — الغرض منها بس منع رجوع الحساب من نسخة احتياطية قديمة. النسخ الاحتياطية نفسها بتتشال بعد المدة المكتوبة تحت.</li>
+    <li><b>بديل:</b> لو مش قادر تدخل، ابعت من إيميل الحساب نفسه على mohamed.elshahat.diab@gmail.com بطلب الحذف وهنمسحه.</li>
+  </ul>
+</section>
+
+<section class="sec">
+  <h2>٦) الأذونات في تطبيق أندرويد</h2>
+  <ul class="ticks">
+    <li><b>الإنترنت:</b> لجلب الأسعار وإرسال سؤال الشات وتسجيل الدخول.</li>
+    <li><b>التخزين:</b> لحفظ إعداداتك وشغلك على الشارت.</li>
+  </ul>
+  <p>مفيش أذونات تانية، ومفيش خدمات إعلانية أو تحليلات مدمجة.</p>
+</section>
+
+<section class="sec">
+  <h2>٧) الأطفال</h2>
+  <p>الأداة موجهة للمستخدم العام المهتم بالتحليل الفني، ومش موجهة للأطفال، ومش بنجمع بيانات عنهم عن قصد.</p>
+</section>
+
+<section class="sec">
+  <h2>٨) تغييرات على السياسة</h2>
+  <p>لو اتغير حاجة في طريقة تعاملنا مع البيانات، هنحدّث الصفحة دي وهنكتب تاريخ التحديث فوق. التغييرات الجوهرية هتتذكر في ملاحظات إصدار الموقع.</p>
+</section>
+
+<section class="sec">
+  <h2>٩) تواصل</h2>
+  <p>أي سؤال عن الخصوصية أو طلب لحذف بياناتك: <b>mohamed.elshahat.diab@gmail.com</b></p>
+</section>
+</main>
+<footer class="foot">
+  <div class="fgrid">
+    <div>
+      <div class="brand"><img class="logo" src="logo.svg" alt="" width="28" height="28">SMCChart</div>
+      <p class="mut">شارت عربي للتحليل الفني على أندرويد: مناطق SMC، مكتبة 64 مؤشر، ماسح أسواق، شات ذكي. مجاني — الشارت بدون تسجيل، والرسم والحفظ بحساب مجاني.</p>
+      <p class="mut"><a href="mailto:mohamed.elshahat.diab@gmail.com">mohamed.elshahat.diab@gmail.com</a></p>
+    </div>
+    <div>
+      <h4>المنتج</h4>
+      <a href="index.html">الرئيسية</a>
+      <a href="features.html">الأدوات</a>
+      <a href="indicators.html">المؤشرات</a>
+      <a href="download.html">التحميل</a>
+    </div>
+    <div>
+      <h4>الشرح</h4>
+      <a href="learn/index.html">تعلّم SMC</a>
+      <a href="index.html#concepts">مفاهيم SMC</a>
+      <a href="faq.html">الأسئلة الشائعة</a>
+    </div>
+    <div>
+      <h4>الموقع</h4>
+      <a href="about.html">مين إحنا</a>
+      <a href="privacy.html">سياسة الخصوصية</a>
+      <a href="download.html#android">التحميل والأذونات</a>
+    </div>
+    <div>
+      <h4>روابط</h4>
+      <a href="https://smc-chart-6oa.pages.dev/">افتح الشارت</a>
+      <a href="https://github.com/smcchart-app/smc-chart/releases/download/app-v3.1/smc-chart-3.1.apk">تحميل APK 3.1</a>
+      <a href="https://github.com/smcchart-app/smc-chart">GitHub</a>
+    </div>
+  </div>
+  <div class="fbot">
+    <span>© 2026 SMC Chart · الموقع v108 · التطبيق 3.1</span>
+    <span class="warn">الحسابات والمزامنة على الموقع الأساسي smc-chart-6oa.pages.dev</span>
+    <span class="warn">أداة دراسة وتحليل فقط، مش نصيحة استثمارية. مفيش ضمان لأي نتيجة، وقرار التداول مسؤوليتك.</span>
+  </div>
+</footer>
+</body>
+</html>
