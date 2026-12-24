@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#131722">
+<title>SMC Chart</title>
+<!-- TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/ -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <button id="btnSym" class="tb sym" title="بحث عن رمز">🔍 <span id="symLabel">BTCUSDT</span></button>
+    <div id="tfs" class="grp"></div>
+    <button id="btnInd" class="tb">ƒx مؤشرات</button>
+    <button id="btnSMC" class="tb on">SMC</button>
+    <button id="btnReplay" class="tb">⏪ إعادة تشغيل</button>
+    <div class="grp" id="layouts">
+      <button class="tb" data-l="1" title="شارت واحد">▣</button>
+      <button class="tb" data-l="2" title="شارتين">◫</button>
+      <button class="tb" data-l="4" title="4 شارتات">▦</button>
+    </div>
+    <span class="sp"></span>
+    <span id="htf" class="htf" title="اتجاه الفريم الأعلى حسب قواعد SMC"></span>
+    <button id="btnPanel" class="tb">☰</button>
+  </header>
+  <div id="marketStatus" class="market-status" data-state="loading" role="status" aria-live="polite">
+    <span class="ms-dot" aria-hidden="true"></span>
+    <span id="marketSym" class="ms-sym">—</span>
+    <span id="marketSource" class="ms-source">مصدر السعر</span>
+    <span id="marketFreshness" class="ms-fresh">جارٍ تحميل البيانات…</span>
+    <button id="retryData" class="ms-retry" type="button" hidden>↻ إعادة المحاولة</button>
+    <span class="ms-spacer"></span>
+    <span class="ms-disclaimer">تحليل فقط · لا ينفّذ صفقات</span>
+  </div>
+  <div id="replayBar" hidden>
+    <span id="replayMsg">اضغط على الشمعة اللي عايز تبدأ منها</span>
+    <button id="rpPlay" class="tb">▶</button>
+    <button id="rpStep" class="tb">⏭ شمعة</button>
+    <select id="rpSpeed"><option value="1000">بطيء</option><option value="400" selected>عادي</option><option value="120">سريع</option><option value="40">أسرع</option></select>
+    <button id="rpExit" class="tb">خروج</button>
+  </div>
+  <div id="main">
+    <div id="hint" hidden></div>
+    <nav id="tools"></nav>
+    <section id="panes"></section>
+    <aside id="side">
+      <div class="tabs"><button data-t="watch" class="on">المراقبة</button><button data-t="paper">تجريبي</button><button data-t="alerts">تنبيهات</button></div>
+      <div id="tab-watch" class="tabc"></div>
+      <div id="tab-paper" class="tabc" hidden></div>
+      <div id="tab-alerts" class="tabc" hidden></div>
+      <div style="padding:8px 10px;font-size:11px;color:var(--mut);border-top:1px solid var(--line);margin-top:auto">الرسم البياني: <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">TradingView Lightweight Charts™</a> © TradingView, Inc. (رخصة Apache 2.0)</div>
+    </aside>
+  </div>
+  <footer id="foot" dir="rtl">أداة دراسة وتحليل فقط، مش نصيحة شراء أو بيع. بيانات الكريبتو: Binance (عامة). بيانات الأسهم: Yahoo (غير رسمية، متأخرة). الرسم: <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">TradingView Lightweight Charts™</a> (Apache 2.0).</footer>
+</div>
+<div id="modal" hidden><div class="box" id="modalBox"></div></div>
+<div id="toast"></div>
+<script defer src="lightweight-charts.js"></script>
+<script defer src="smc.js"></script>
+<script defer src="lib.js"></script>
+<script defer src="app.js"></script>
+<script defer src="ctype.js"></script>
+<script defer src="market-status.js"></script>
+<script defer src="ind2.js"></script>
+<script defer src="ind2ui.js"></script>
+<script defer src="ind3.js"></script>
+<script defer src="ind4.js"></script>
+
+
+
+
+
+
+
+
+
+
+<script defer src="upd.js"></script>
+
+<script>window.addEventListener("load",function(){var q=["tester.js", "master.js", "sltp.js", "pattern.js", "avwap.js", "fav.js", "sync.js", "tuck.js", "menu.js", "theme.js", "watch.js", "axes.js", "unhalt.js", "aichat.js", "hl.js", "dbar.js", "dtext.js", "drtpl.js", "scan.js", "scanhl.js", "wfilter.js", "cdown.js", "deadui.js", "sharex.js", "zoneai.js", "auth.js"];var i=0;(function n(){if(i>=q.length)return;var s=document.createElement("script");s.src=q[i++];s.onload=n;s.onerror=n;document.body.appendChild(s);})();});</script>
+</body>
+</html>
