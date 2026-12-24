@@ -1,0 +1,24 @@
+name: sync25
+on:
+  push:
+    paths:
+      - '.github/workflows/sync25.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply 2.5 sources and download page
+        run: |
+          set -e
+          git config user.name "smcchart-app"
+          git config user.email "smcchart-app@users.noreply.github.com"
+          rm -rf android
+          unzip -q sync25*.zip -d .
+          rm -f sync25*.zip
+          rm -f .github/workflows/sync25.yml
+          git add -A
+          git commit -m "2.5: مشروع أندرويد محدّث + صفحة تحميل 2.5"
+          git push
