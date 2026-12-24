@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مين إحنا — فريق SMC Chart | شارت عربي للتحليل الفني</title>
+<meta name="description" content="مين اللي عامل تطبيق SMC Chart، ليه اتبنى، إيه اللي بيميّزه، وإيه اللي هو مش هو — ووسيلة تواصل مباشرة.">
+<link rel="canonical" href="https://smc-chart-6oa.pages.dev/site/about.html">
+<meta name="theme-color" content="#0b0e14">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SMC Chart">
+<meta property="og:title" content="مين إحنا — فريق SMC Chart | شارت عربي للتحليل الفني">
+<meta property="og:description" content="مين اللي عامل تطبيق SMC Chart، ليه اتبنى، إيه اللي بيميّزه، وإيه اللي هو مش هو — ووسيلة تواصل مباشرة.">
+<meta property="og:url" content="https://smc-chart-6oa.pages.dev/site/about.html">
+<meta property="og:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ar_AR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="مين إحنا — فريق SMC Chart | شارت عربي للتحليل الفني">
+<meta name="twitter:description" content="مين اللي عامل تطبيق SMC Chart، ليه اتبنى، إيه اللي بيميّزه، وإيه اللي هو مش هو — ووسيلة تواصل مباشرة.">
+<meta name="twitter:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="index.html"><img class="logo" src="logo.svg" alt="" width="28" height="28">SMCChart</a>
+  <button class="navtog" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="navlinks"><span></span><span></span><span></span></button>
+  <nav class="navlinks" id="navlinks">
+    <a href="index.html">الرئيسية</a><a href="features.html">الأدوات</a><a href="indicators.html">المؤشرات</a><a href="learn/index.html">تعلّم</a><a href="download.html">التحميل</a><a href="faq.html">الأسئلة</a><a href="about.html" class=cur>مين إحنا</a><a href="privacy.html">الخصوصية</a>
+  </nav>
+  <a class="btn btn-primary btn-sm navdl" href="download.html">تحميل APK</a>
+</header>
+<script>
+(function(){
+  var t=document.querySelector('.navtog'), h=document.querySelector('.nav'), n=document.getElementById('navlinks');
+  if(!t||!n) return;
+  t.addEventListener('click',function(){
+    var open=h.classList.toggle('open');
+    t.setAttribute('aria-expanded',open?'true':'false');
+  });
+  n.addEventListener('click',function(e){ if(e.target.tagName==='A'){h.classList.remove('open');t.setAttribute('aria-expanded','false');} });
+})();
+</script>
+<main>
+<section class="phead">
+  <h1>مين إحنا</h1>
+  <p class="lead">فريق صغير بيبني أدوات تحليل فني بالعربي، وبيستخدمها بنفسه كل يوم.</p>
+</section>
+
+<section class="sec">
+  <h2>الحكاية</h2>
+  <p>SMC Chart بدأ من مشكلة بسيطة: كل أدوات التحليل الفني المحترمة إنجليزي، وكل اللي بالعربي إما تطبيق توصيات أو صفحة إشارات. اللي بيدرس مناطق SMC (الهيكل السعري، Order Blocks، الفجوات، السيولة) كان لازم يجمع بين شارت إنجليزي وملاحظات على ورق وملفات إكسل لحساب الصفقات.</p>
+  <p>فبنينا شارت واحد بالعربي: الواجهة والقوائم والشروحات عربي، والمصطلحات الفنية إنجليزي زي ما هي (BOS، FVG، Order Block) عشان تفضل مفهومة ومطابقة لأي مصدر بتذاكر منه. والمناطق اللي بتاخد وقت في الحساب اليدوي بتترسم تلقائي على الشارت.</p>
+</section>
+
+<section class="sec">
+  <h2>إيه اللي بيميّزه</h2>
+  <div class="three">
+    <article><h3>عربي حقيقي</h3><p>مش ترجمة آلية. كل قائمة وشرح مكتوب بالعربي، والاتجاه RTL من أول الصفحة لآخرها.</p></article>
+    <article><h3>خفيف</h3><p>التطبيق حوالي 317 كيلوبايت وأندرويد 7.0 وأحدث. مفيش حسابات ولا سيرفرات تقف في النص، والشارت بيفتح على طول.</p></article>
+    <article><h3>شفاف</h3><p>بصمة الملف منشورة، والكود على GitHub، والبيانات اللي بتخرج من جهازك مكتوبة بالتفصيل في سياسة الخصوصية.</p></article>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>إيه اللي هو مش هو</h2>
+  <ul class="ticks">
+    <li>مش تطبيق توصيات، ومش بيقولك اشتري أو بيع.</li>
+    <li>مش بيوعد بنسبة نجاح ولا بأرباح — مفيش أداة تقدر توعد بكده.</li>
+    <li>مش منصة تداول: مفيش تنفيذ صفقات ولا اتصال بمحافظ أو حسابات.</li>
+    <li>مش بديل عن إدارة المخاطر: القرار ومسؤوليته للمستخدم.</li>
+  </ul>
+</section>
+
+<section class="sec">
+  <h2>البيانات اللي بنستخدمها</h2>
+  <p>أسعار الكريبتو من Binance ببيانات عامة. الأسهم والذهب من Yahoo بشكل غير رسمي، وبيعدّي على بروكسي عندنا لأن Yahoo مش بيسمح بالطلب المباشر في حالات كتير. الرسم البياني مبني على TradingView Lightweight Charts (رخصة Apache 2.0).</p>
+  <p>التفاصيل الكاملة في <a href="privacy.html">سياسة الخصوصية</a>.</p>
+</section>
+
+<section class="sec">
+  <h2>تواصل معانا</h2>
+  <p>اقتراح ميزة، مشكلة في الشارت، أو سؤال عن البيانات — ابعتلنا على <a href="mailto:mohamed.elshahat.diab@gmail.com">mohamed.elshahat.diab@gmail.com</a>. لو بتبلّغ عن مشكلة، اكتب الرمز والفريم اللي حصلت فيهما، ولو تقدر ابعت لقطة شاشة.</p>
+  <p class="tiny">المشروع مفتوح على GitHub: <a href="https://github.com/smcchart-app/smc-chart">github.com/smcchart-app/smc-chart</a></p>
+</section></main>
+<footer class="foot">
+  <div class="fgrid">
+    <div>
+      <div class="brand"><img class="logo" src="logo.svg" alt="" width="28" height="28">SMCChart</div>
+      <p class="mut">شارت عربي للتحليل الفني على أندرويد: مناطق SMC، مكتبة 64 مؤشر، ماسح أسواق، شات ذكي. مجاني — الشارت للزائر، والرسم والحفظ بحساب مجاني.</p>
+      <p class="mut"><a href="mailto:mohamed.elshahat.diab@gmail.com">mohamed.elshahat.diab@gmail.com</a></p>
+    </div>
+    <div>
+      <h4>المنتج</h4>
+      <a href="index.html">الرئيسية</a>
+      <a href="features.html">الأدوات</a>
+      <a href="indicators.html">المؤشرات</a>
+      <a href="download.html">التحميل</a>
+    </div>
+    <div>
+      <h4>الشرح</h4>
+      <a href="learn/index.html">تعلّم SMC</a>
+      <a href="index.html#concepts">مفاهيم SMC</a>
+      <a href="faq.html">الأسئلة الشائعة</a>
+    </div>
+    <div>
+      <h4>الموقع</h4>
+      <a href="about.html">مين إحنا</a>
+      <a href="privacy.html">سياسة الخصوصية</a>
+      <a href="download.html#android">التحميل والأذونات</a>
+    </div>
+    <div>
+      <h4>روابط</h4>
+      <a href="https://smc-chart-6oa.pages.dev/">افتح الشارت</a>
+      <a href="https://github.com/smcchart-app/smc-chart/releases/download/app-v2.4/smc-chart-2.4.apk">تحميل APK 2.4</a>
+      <a href="https://github.com/smcchart-app/smc-chart">GitHub</a>
+    </div>
+  </div>
+  <div class="fbot">
+    <span>© 2026 SMC Chart · الموقع v99 · التطبيق 2.4</span>
+    <span class="warn">أداة دراسة وتحليل فقط، مش نصيحة استثمارية. مفيش ضمان لأي نتيجة، وقرار التداول مسؤوليتك.</span>
+  </div>
+</footer>
+</body>
+</html>
