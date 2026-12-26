@@ -74,7 +74,7 @@ const TOOLS = [['select', 'مؤشر / تحديد'], ['trend', 'خط ترند'], 
 /* ---------------- Pane ---------------- */
 class Pane {
   constructor(cfg, i) {
-    this.i = i; this.sym = cfg.sym; this.tf = cfg.tf; this.data = []; this.drawings = []; this.sel = null; this.draft = null; this.drag = null;
+    this.i = i; this.sym = cfg.sym; this.tf = cfg.tf; this.data = []; this.drawings = []; this.sel = null; this.draft = null; this.drag = null; this.dragCur = null;
     this.maS = []; this.rp = null; this.alive = true; this.noMore = false; this.dead = false; this.meas = null; this.wsFail = 0;
     const el = this.el = document.createElement('div'); el.className = 'pane';
     el.innerHTML = `<div class="phead"><b class="ps"></b><span class="pt"></span><span class="o"></span></div><div class="lg"></div>
@@ -527,6 +527,7 @@ class Pane {
       if (this.tap && this.tap.x != null && Math.hypot(x - this.tap.x, y - this.tap.y) > 10) this.tap.moved = true;
       if (this.drag) {
         const dr = this.drag, dx = x - dr.sx, dy = y - dr.sy; if (Math.hypot(dx, dy) > 2) dr.moved = true;
+        if (dr.moved) { const sz0 = this.plotSize(); this.dragCur = { x: Math.max(1, Math.min(sz0.w - 1, x)), y: Math.max(1, Math.min(sz0.h - 1, y)) }; }
         const d = dr.d;
         const mv = (k) => ({ t: this.x2t(dr.orig[k].x + dx), p: this.y2p(dr.orig[k].y + dy) });
         if (d.type === 'rect' && dr.h >= 0) { this.rectResize(dr, dx, dy); this.sig = null; return; }
@@ -554,7 +555,7 @@ class Pane {
         return; }
       if (this.tap) { const tp = this.tap; this.tap = null; if (e.type === 'pointerup' && !tp.moved && Date.now() - tp.t < 600 && S.tool !== 'select') { this.tap = {}; this.place(tp.x, tp.y); this.tap = null; } return; }
       if (!this.drag && this.pend) { const { x, y } = rel(e); if (Math.hypot(x - this.pend.x, y - this.pend.y) < 8) { this.sel = this.pend.d; try { navigator.vibrate && navigator.vibrate(12); } catch (er) {} this.sig = null; syncSel(); } this.pend = null; return; }
-      if (this.drag) { if (this.drag.moved) this.saveDr(); if (this.drag.h === -1 && this.moveMode) { this.moveMode = false; updateHint(); toast('خلص التحريك. السحب بيحرك الشارت تاني'); } this.drag = null; setTimeout(() => (this._blocking = false), 0); return; }
+      if (this.drag) { this.dragCur = null; this.sig = null; if (this.drag.moved) this.saveDr(); if (this.drag.h === -1 && this.moveMode) { this.moveMode = false; updateHint(); toast('خلص التحريك. السحب بيحرك الشارت تاني'); } this.drag = null; setTimeout(() => (this._blocking = false), 0); return; }
       if (this.draft && this.draft.down) {
         this.draft.down = false; const { x, y } = rel(e); updateHint();
         if (Math.hypot(x - this.draft.sx, y - this.draft.sy) > 8) { this.draft.pts[1] = this.snap(x, y); this.finish(); }
@@ -567,7 +568,9 @@ class Pane {
   curPos() { if (!this.cur) { const sz = this.plotSize(); this.cur = { x: sz.w / 2, y: sz.h / 2 }; } return this.cur; }
   curConfirm() { if (S.tool === 'select') return; const c = this.curPos(); this.tap = {}; this.place(c.x, c.y); this.tap = null; if (this.draft) this.draft.pts[1] = this.snap(c.x, c.y); this.sig = null; updateHint(); }
   drawCur(ctx, ps) {
-    if (!this.curOn()) return; const c = this.curPos(), pt = this.snap(c.x, c.y); let x = pt.t != null ? this.t2x(pt.t) : null, y = pt.p != null ? this.p2y(pt.p) : null; if (x == null) x = c.x; if (y == null) y = c.y;
+    /* v116: الكروس بار بيظهر كمان وقت سحب رسمة موجودة — بيتبع الصباع وبيختفي عند الإفلات */
+    const dc = this.dragCur;
+    if (!dc && !this.curOn()) return; const c = dc || this.curPos(), pt = this.snap(c.x, c.y); let x = pt.t != null ? this.t2x(pt.t) : null, y = pt.p != null ? this.p2y(pt.p) : null; if (x == null) x = c.x; if (y == null) y = c.y;
     ctx.save(); ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 1; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ps.w, y); ctx.moveTo(x, 0); ctx.lineTo(x, ps.h); ctx.stroke(); ctx.setLineDash([]);
     ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.stroke(); ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fill();
     ctx.font = '11px sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.direction = 'ltr';
@@ -632,7 +635,7 @@ class Pane {
     const kids = this.drawings.filter((x) => x && x.att && String(x.att) === String(d.id));
     kids.forEach((k) => { const j = this.drawings.indexOf(k); if (j >= 0) { this.drawings.splice(j, 1); this.tomb(k); } });
     if (this.sel === d) this.sel = null;
-    this.moveMode = false; this.draft = null; this.pend = null; this.drag = null;
+    this.moveMode = false; this.draft = null; this.pend = null; this.drag = null; this.dragCur = null;
     this.saveDr(); this.sig = null; try { syncSel(); } catch (e) {}
     return true;
   }
@@ -657,7 +660,7 @@ class Pane {
   loop() {
     if (!this.alive) return; this.raf = requestAnimationFrame(this.loop);
     const ts = this.chart.timeScale(), r = ts.getVisibleLogicalRange();
-    const sig = [r ? r.from.toFixed(2) + r.to.toFixed(2) : '', this.p2y(1), this.p2y(1000), this.wrap.clientWidth, this.wrap.clientHeight, this.data.length, this.draft && this.draft.pts[1].t, this.sel && this.sel.id, S.alerts.length, S.paper.pos.length, Math.round((S.last[symKey(this.sym)] || 0) * 100)].join('|');
+    const sig = [r ? r.from.toFixed(2) + r.to.toFixed(2) : '', this.p2y(1), this.p2y(1000), this.wrap.clientWidth, this.wrap.clientHeight, this.data.length, this.draft && this.draft.pts[1].t, this.sel && this.sel.id, this.dragCur ? 1 : 0, S.alerts.length, S.paper.pos.length, Math.round((S.last[symKey(this.sym)] || 0) * 100)].join('|');
     if (sig === this.sig) return; this.sig = sig; this.render();
   }
   render() {
