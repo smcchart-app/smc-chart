@@ -33,6 +33,9 @@
       init.body = JSON.stringify(opts.body);
       init.headers = Object.assign({ 'content-type': 'application/json' }, opts.headers || {});
     }
+    /* v137: لو الكوكي محظورة (WebView) بنبعت التوكن في الهيدر */
+    const tk = token();
+    if (tk) init.headers = Object.assign({}, init.headers || {}, { authorization: 'Bearer ' + tk });
     try {
       const r = await fetch('/api' + path, init);
       let j = null; try { j = await r.json(); } catch (e) {}
@@ -41,6 +44,10 @@
       return { ok: false, status: 0, j: { error: 'net', message: 'مفيش اتصال بالسيرفر' } };
     }
   }
+
+  /* v137: توكن الجلسة كبديل للكوكي */
+  function token() { try { return localStorage.getItem(PREFIX + 'tok') || ''; } catch (e) { return ''; } }
+  function setToken(t) { try { if (t) localStorage.setItem(PREFIX + 'tok', t); else localStorage.removeItem(PREFIX + 'tok'); } catch (e) {} }
 
   /* -------------------------------------------------------------- local data */
   function allKeys() {
@@ -348,13 +355,16 @@
   }
 
   function mountChrome() {
-    if (!document.getElementById('acctBtn')) {
-      const b = el('button', { id: 'acctBtn', class: 'tb', title: 'حسابي' }, '👤');
-      const top = document.getElementById('top');
-      const panelBtn = document.getElementById('btnPanel');
-      if (top) { if (panelBtn) top.insertBefore(b, panelBtn); else top.appendChild(b); }
-      b.onclick = () => (ME ? openAccount() : openAuth('login'));
-    }
+    try {
+      if (!document.getElementById('acctBtn')) {
+        const b = el('button', { id: 'acctBtn', class: 'tb', title: 'حسابي' }, '👤');
+        const top = document.getElementById('top');
+        const panelBtn = document.getElementById('btnPanel');
+        /* v138: btnPanel ممكن يكون اتنقل لقائمة ⋯ — لازم نتأكد إنه ابن #top قبل insertBefore */
+        if (top) { if (panelBtn && panelBtn.parentNode === top) top.insertBefore(b, panelBtn); else top.appendChild(b); }
+        b.onclick = () => (ME ? openAccount() : openAuth('login'));
+      }
+    } catch (e) {}
     paintChrome();
   }
 
@@ -472,6 +482,8 @@
         go.disabled = false;
         if (!r.ok) { msg(w, r.j.message || 'حصل خطأ، جرب تاني', 'err'); return; }
         if (r.j.twofa) { openTwoFactor(w, email, r.j.mail); return; }
+        setToken(r.j.token);
+        if (!(await sessionStuck())) { msg(w, 'الدخول نجح بس الجهاز رافض يحفظ الجلسة (كوكي محظور) — افتح الموقع في المتصفح أو حدّث التطبيق.', 'err'); return; }
         if (r.j.pending === 'check_mail') { msg(w, 'لو الإيميل ده مش مسجل عندنا، هيوصلك كود. ولو مسجل بالفعل هيوصلك رابط استعادة كلمة السر.', 'ok'); return; }
         await afterLogin(r.j.user, t, r.j.verify_mail);
         hide();
@@ -501,9 +513,23 @@
       const r = await api('/auth/login/2fa', { body: { email, code } });
       go.disabled = false;
       if (!r.ok) { msg(w, r.j.message || 'الكود غلط', 'err'); return; }
+      setToken(r.j.token);
+      if (!(await sessionStuck())) { msg(w, 'الدخول نجح بس الجهاز رافض يحفظ الجلسة (كوكي محظور) — افتح الموقع في المتصفح أو حدّث التطبيق.', 'err'); return; }
       await afterLogin(r.j.user, 'login');
       hide();
     };
+  }
+
+  /* v136: بعد أي دخول نتأكد إن السيرفر شايف الجلسة — بدل ما النافذة تلف وتظهر تاني */
+  async function sessionStuck() {
+    try {
+      for (let i = 0; i < 4; i++) {
+        const m = await api('/auth/me');
+        if (m.ok && m.j && m.j.user) return true;
+        await new Promise((r) => setTimeout(r, 700));
+      }
+    } catch (e) {}
+    return false;
   }
 
   async function afterLogin(user, tab, verifyMail) {
@@ -575,6 +601,7 @@
         <div><b style="color:var(--tx)">${ME ? ME.email : ''}</b>
           ${ME && ME.verified ? '<span class="aw-badge">مؤكد</span>' : '<span class="aw-badge warn">مش مؤكد</span>'}
           ${ME && ME.is_admin ? '<span class="aw-badge">أدمن</span>' : ''}</div>
+        ${ME && ME.is_admin ? '<a class="aw-btn aw-alt" id="awAdmin" href="/admin.html" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box;margin:2px 0 4px">لوحة الإدارة</a>' : ''}
         <div>من ${created}</div>
         <div id="awSync">${lastSync ? 'متزامن ✓' : 'لسه مزامنة'}</div>
       </div>
@@ -607,6 +634,7 @@
       const ok = await push();               /* ممنوع نمسح المحلي قبل ما نتأكد إن كل حاجة اترفعت */
       if (!ok && !confirm('فيه تغييرات لسه مااترفعتش. تسجيل الخروج برضه؟ (هتتحفظ نسخة على الجهاز)')) return;
       await api('/auth/logout', { method: 'POST' });
+      setToken('');
       snapshotFor(ME.id);
       wipeLocalUserData();
       try { localStorage.removeItem(PREFIX + UIDKEY); } catch (e) {}
@@ -667,7 +695,9 @@
   async function boot() {
     const probe = await api('/auth/health');
     ACCOUNTS = !!(probe.ok && probe.j && probe.j.db);
-    mountChrome();
+    /* v138: الجلسة الأول — أي خطأ في تركيب واجهة الحساب ما يمنعش تسجيل الدخول */
+    try { const r0 = await api('/auth/me'); ME = (r0.ok && r0.j.user) || null; if (ME) switchToUser(ME.id); } catch (e) { ME = null; }
+    try { mountChrome(); } catch (e) {}
     if (!ACCOUNTS) { paintChrome(); return; }
     installGates();
     loadVersions();
@@ -681,6 +711,7 @@
 
     const r = await api('/auth/me');
     ME = (r.ok && r.j.user) || null;
+    if (!ME && token()) setToken('');
     if (ME) switchToUser(ME.id);
     paintChrome();
     if (ME) {

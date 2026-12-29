@@ -19,7 +19,7 @@
   function build(p) {
     const b = document.createElement('div'); b.className = 'deadbadge';
     const i = document.createElement('i');
-    const t = document.createElement('b'); t.textContent = 'الرمز غير متاح';
+    const t = document.createElement('b'); t.textContent = p.deadTitle || 'الرمز غير متاح';
     const u = document.createElement('u');
     const s = document.createElement('s'); s.textContent = 'جرّب رمز تاني أو فريم تاني';
     i.appendChild(t); i.appendChild(u); i.appendChild(s); b.appendChild(i);
@@ -29,13 +29,15 @@
   function apply(p) {
     const dead = !!(p.dead && p.errMsg && p.sym && p.sym.s);
     const msg = dead ? String(p.errMsg || 'البيانات غير متاحة هنا') : '';
-    if (p._deadUI === dead && p._deadMsg === msg) return;
-    p._deadUI = dead; p._deadMsg = msg;
+    const ttl = dead ? String(p.deadTitle || 'الرمز غير متاح') : '';
+    if (p._deadUI === dead && p._deadMsg === msg && p._deadTtl === ttl) return;
+    p._deadUI = dead; p._deadMsg = msg; p._deadTtl = ttl;
     try { p.chart.applyOptions({ rightPriceScale: { visible: !dead } }); } catch (e) {}
     p.el.classList.toggle('dead', dead);
     let b = p.el.querySelector('.deadbadge');
     if (dead) {
       if (!b) b = build(p);
+      const tb = b.querySelector('b'); if (tb && tb.textContent !== ttl) tb.textContent = ttl;
       const u = b.querySelector('u');
       if (u && u.textContent !== msg) u.textContent = msg;
       b.hidden = false; b.style.display = 'flex';

@@ -8,13 +8,44 @@
 <!-- TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/ -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+
+<!-- iOS: Add to Home Screen (v119) -->
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SMC Chart">
+<style>/* v131: شريط الإعادة — أزرار واضحة على 390px من غير زحمة */
+#top{position:relative}
+#moreBtn{min-width:34px;font-size:16px;line-height:1}
+#moreMenu{position:fixed;top:52px;left:6px;z-index:80;display:flex;flex-direction:column;gap:6px;padding:8px;background:#1b1f2b;border:1px solid #2a2e39;border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.5);min-width:200px;max-height:68vh;overflow:auto}
+#moreMenu[hidden]{display:none}
+#moreMenu .tb,#moreMenu button{width:100%;justify-content:flex-start;text-align:right;min-height:32px}
+#moreMenu #layouts{display:flex;gap:6px}
+#moreMenu #btnTheme::after{content:" الثيم"}
+#moreMenu #btnFs::after{content:" ملء الشاشة"}
+#moreMenu #btnWatch::after{content:" المراقبة"}
+#moreMenu #btnScan::after{content:" سكانر"}
+#moreMenu #acctBtn::after{content:" الحساب"}
+#moreMenu #btnPanel::after{content:" اللوحة"}
+#moreMenu #htf{width:auto;padding:2px 8px;font-size:11px;opacity:.85}
+#moreMenu #layouts{justify-content:flex-start}
+body.light #moreMenu{background:#fff;border-color:#e0e3eb}
+#replayBar{display:flex;align-items:center;gap:4px;padding:4px 6px;overflow:hidden}
+#replayBar[hidden]{display:none}
+#replayBar .tb{min-width:30px;height:30px;padding:0 4px;font-size:14px;line-height:1}
+#replayBar .rp-spd{display:inline-flex;gap:2px;flex:0 0 auto}
+#replayBar .rp-spd button{min-width:32px;height:26px;padding:0 2px;font-size:11px;border:1px solid var(--line);background:transparent;color:inherit;border-radius:6px;font-variant-numeric:tabular-nums}
+#replayBar .rp-spd button.on{background:#2962ff;color:#fff;border-color:#2962ff}
+#replayBar #replayMsg{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;opacity:.85}
+#replayBar.lock #rpLock{background:#ef5350;color:#fff;border-color:#ef5350}
+</style>
 </head>
 <body>
 <div id="app">
   <header id="top">
-    <button id="btnSym" class="tb sym" title="بحث عن رمز">🔍 <span id="symLabel">BTCUSDT</span></button>
+    <button id="btnSym" class="tb sym" title="بحث عن رمز">🔍 <span id="symLabel">BTCUSDT</span><i id="venTag" class="vt" hidden></i></button>
     <div id="tfs" class="grp"></div>
     <button id="btnInd" class="tb">ƒx مؤشرات</button>
     <button id="btnSMC" class="tb on">SMC</button>
@@ -38,11 +69,13 @@
     <span class="ms-disclaimer">تحليل فقط · لا ينفّذ صفقات</span>
   </div>
   <div id="replayBar" hidden>
-    <span id="replayMsg">اضغط على الشمعة اللي عايز تبدأ منها</span>
-    <button id="rpPlay" class="tb">▶</button>
-    <button id="rpStep" class="tb">⏭ شمعة</button>
-    <select id="rpSpeed"><option value="1000">بطيء</option><option value="400" selected>عادي</option><option value="120">سريع</option><option value="40">أسرع</option></select>
-    <button id="rpExit" class="tb">خروج</button>
+    <button id="rpLock" class="tb" title="مقفول على الإعادة — اضغط للرجوع للمباشر">🔒</button>
+    <button id="rpBack" class="tb" title="شمعة لورا">⏮</button>
+    <button id="rpPlay" class="tb" title="تشغيل / إيقاف">▶</button>
+    <button id="rpStep" class="tb" title="شمعة لقدام">⏭</button>
+    <span class="rp-spd" id="rpSpd"><button data-s="0.5">0.5×</button><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="5">5×</button></span>
+    <span id="replayMsg" dir="rtl">اختار شمعة البداية</span>
+    <button id="rpExit" class="tb" title="خروج من الإعادة">✕</button>
   </div>
   <div id="main">
     <div id="hint" hidden></div>
@@ -82,6 +115,16 @@
 
 <script defer src="upd.js"></script>
 
-<script>window.addEventListener("load",function(){var q=["tester.js", "master.js", "sltp.js", "pattern.js", "avwap.js", "fav.js", "sync.js", "tuck.js", "menu.js", "theme.js", "watch.js", "axes.js", "unhalt.js", "aichat.js", "hl.js", "dbar.js", "dtext.js", "drtpl.js", "scan.js", "scanhl.js", "wfilter.js", "cdown.js", "deadui.js", "sharex.js", "zoneai.js", "auth.js"];var i=0;(function n(){if(i>=q.length)return;var s=document.createElement("script");s.src=q[i++];s.onload=n;s.onerror=n;document.body.appendChild(s);})();});</script>
+<script>/* v130: التحميل بعد أول رسم بقى متوازي بدل سلسلة (كان ٢٦ ملف ورا بعض، كل واحد مستني اللي قبله).
+   الترتيب التنفيذي زي ما هو بالظبط (async=false = تنزيل متوازي + تنفيذ بالترتيب).
+   والملفات الثقيلة اللي مش لازمة للشارت (المحادثة، السكانر، المصادقة) بتتأجل لوقت الخمول. */
+window.addEventListener("load",function(){
+var Q=["tester.js","master.js","sltp.js","pattern.js","avwap.js","fav.js","sync.js","tuck.js","menu.js","theme.js","watch.js","axes.js","unhalt.js","hl.js","dbar.js","dtext.js","drtpl.js","wfilter.js","cdown.js","deadui.js"];
+var LATE=["aichat.js","scan.js","scanhl.js","sharex.js","zoneai.js","auth.js","topbar.js"];
+function par(list,cb){var left=list.length;if(!left){if(cb)cb();return;}list.forEach(function(u){var s=document.createElement("script");s.src=u;s.async=false;s.onload=s.onerror=function(){if(--left<=0&&cb)cb();};document.body.appendChild(s);});}
+/* بنستنى أول خمول بعد load: عشان تنزيل الـ٢٠ ملف ما يزاحمش طلب بيانات الشارت (أول شمعة) */
+function idle(fn){if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:800});else setTimeout(fn,400);}
+idle(function(){par(Q,function(){idle(function(){par(LATE);});});});
+});</script>
 </body>
 </html>

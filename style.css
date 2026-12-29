@@ -293,3 +293,11 @@ body.light #ctMenu button.on{background:#f0f3fa;color:#000}
 /* v115: شريط الأدوات الشمال أضيق على شاشات 360-412 عشان الشارت ياخد مساحة أكبر */
 @media (max-width:420px){#tools{width:46px}}
 @media (pointer:coarse) and (max-width:420px){#tools{width:46px}#tools button{width:36px;height:36px}#tools button svg{width:18px;height:18px}#tools #clrAllBtn{min-height:36px}}
+
+/* v133: شارة المنصة + صفوف البحث */
+#btnSym{max-width:105px;display:flex;align-items:center;gap:2px}
+#symLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#symLabel.lg{font-size:9.5px;letter-spacing:-.3px}
+.vt{font-style:normal;font-size:7px;font-weight:700;color:#9db9ff;background:rgba(41,98,255,.22);border-radius:3px;padding:0 2px;line-height:1.3;margin-inline-start:1px}
+.srow{display:flex;align-items:center;gap:6px}
+.srow .vtag{font-style:normal;font-size:9px;color:#8b93a7;margin-inline-start:auto;flex:none;white-space:nowrap}

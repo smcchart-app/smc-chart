@@ -29,7 +29,7 @@
 
   /* symbol / timeframe sync */
   { const _ss = Pane.prototype.setSymbol; Pane.prototype.setSymbol = async function (sym, keepTf) { const r = await _ss.apply(this, arguments); if (S.sync.sym && !Pane._syncing && S.panes.length > 1) { Pane._syncing = true; try { for (const q of others(this)) await _ss.call(q, sym, keepTf); } finally { Pane._syncing = false; } } return r; }; }
-  { const _st = Pane.prototype.setTf; Pane.prototype.setTf = async function (tf) { const r = await _st.apply(this, arguments); if (S.sync.tf && !Pane._syncing && S.panes.length > 1) { Pane._syncing = true; try { for (const q of others(this)) await _st.call(q, tf); } finally { Pane._syncing = false; } } return r; }; }
+  { /* v121: مزامنة الفريم بين الشارتات بتشتغل بالتوازي مش واحدة ورا التانية */ const _st = Pane.prototype.setTf; Pane.prototype.setTf = async function (tf) { const r = await _st.apply(this, arguments); if (S.sync.tf && !Pane._syncing && S.panes.length > 1) { Pane._syncing = true; try { await Promise.all(others(this).map((q) => _st.call(q, tf))); } finally { Pane._syncing = false; } } return r; }; }
 
   /* compare symbols (rebased to the main price at the first common bar) */
   const symOf = (t) => { t = t.trim().toUpperCase(); return /(USDT|USDC|FDUSD|BUSD|BTC|ETH|BNB|TRY|EUR)$/.test(t) && !t.includes('.') && !t.includes('=') && !t.startsWith('^') ? { k: 'c', s: t } : { k: 's', s: t }; };

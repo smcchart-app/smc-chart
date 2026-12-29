@@ -35,6 +35,8 @@ S.drD = Object.assign({}, DRD_DEF, store.get('drD', {}) || {});
 /* v108: المستخدم أكد إن 1px المقصودة سُمك الرسم — حجم النص الافتراضي 14 (وأي قيمة 1 محفوظة من تجربة بترجع 14) */
 if (S.drD.v108mig !== 1) { if (S.drD.fs === 1) S.drD.fs = 14; S.drD.v108mig = 1; try { store.set('drD', S.drD); } catch (e) {} }
 const saveDrD = () => store.set('drD', S.drD);
+/* v121: كاش الشموع لكل رمز+فريم — الرجوع لنفس الفريم يبقى فوري من غير شبكة */
+const _candleCache = new Map();
 const DR_POS = [['inside', 'داخل الرسم'], ['above', 'فوق'], ['below', 'تحت'], ['right', 'يمين'], ['left', 'شمال']];
 const DR_AL = [['left', 'يسار'], ['center', 'وسط'], ['right', 'يمين']];
 let toastT; const toast = (m) => { const box = $('#toast'); box.innerHTML = ''; const t = document.createElement('div'); t.textContent = m; box.appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 1800); };
@@ -147,7 +149,8 @@ class Pane {
       this.mS = ch.addLineSeries({ color: '#ff9800', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
     }
   }
-  syncSubs(r) { if (!r) return; for (const k of ['rsi', 'macd', 'stoch', 'atr']) { const c = this['ch_' + k]; if (c) try { c.timeScale().setVisibleLogicalRange(r); } catch (e) {} } }
+  /* v130: بس للبانل الفرعي الظاهر — إعادة ضبط نطاق شارت مخفي كانت شغل مهدور في كل فريم سحب */
+  syncSubs(r) { if (!r) return; for (const k of ['rsi', 'macd', 'stoch', 'atr']) { const c = this['ch_' + k]; if (!c) continue; const h = this.el.querySelector('.sub.' + k); if (!h || !h.classList.contains('show')) continue; try { c.timeScale().setVisibleLogicalRange(r); } catch (e) {} } }
   setActive() { if (S.act === this) return; S.act = this; S.panes.forEach((p) => p.el.classList.toggle('act', p === this)); refreshTop(); }
   resize() {
     const w = this.wrap.clientWidth, h = this.wrap.clientHeight, d = window.devicePixelRatio || 1;
@@ -167,9 +170,40 @@ class Pane {
     if (l >= n - 1) return d[n - 1].time + (l - (n - 1)) * iv;
     const i = Math.floor(l); return d[i].time + (l - i) * (d[i + 1].time - d[i].time);
   }
-  t2x(t) { const l = this.idxOfTime(t); return l == null ? null : this.chart.timeScale().logicalToCoordinate(l); }
+  /* v126: الرسمة مربوطة بنفس تحويل الشارت — بنقيس مقياس محور الوقت من الشارت نفسه
+     (logicalToCoordinate لنقطتين جوّه النطاق) وبنمد الخط برّه بالمسافة المقيسة.
+     v123 كان بيحسبها من عرض الشارت ÷ عدد الشموع الظاهرة، وده كان مقياس مختلف عن
+     مقياس المكتبة (الشموع بتترسم بـ barSpacing) فالرسمة كانت تتزحزح مع الـpan والزوم. */
+  xmap() {
+    const ts = this.chart.timeScale();
+    let vr = null; try { vr = ts.getVisibleLogicalRange(); } catch (e) { return null; }
+    if (!vr || !(vr.to > vr.from)) return null;
+    const a = Math.ceil(vr.from), b = Math.floor(vr.to);
+    if (!(b > a)) return null;
+    let xa = null, xb = null;
+    try { xa = ts.logicalToCoordinate(a); xb = ts.logicalToCoordinate(b); } catch (e) { return null; }
+    if (xa == null || xb == null || !isFinite(xa) || !isFinite(xb) || xb === xa) return null;
+    return { a, xa, k: (xb - xa) / (b - a) };
+  }
+  t2x(t) {
+    const l = this.idxOfTime(t); if (l == null) return null;
+    const m = this.xmap();
+    if (m) return m.xa + (l - m.a) * m.k;
+    try { return this.chart.timeScale().logicalToCoordinate(l); } catch (e) { return null; }
+  }
   x2t(x) { const l = this.chart.timeScale().coordinateToLogical(x); return l == null ? null : this.timeOfIdx(l); }
-  p2y(p) { return this.series.priceToCoordinate(p); }
+  /* v123: السعر اللي برّه النطاق الظاهر ليه إحداثي برّه الشارت (يتقص بالطبيعي) بدل null،
+     فالرسمة ما تختفيش كلها ولا تتحشر على الحرف. */
+  p2y(p) {
+    /* v123: تحويل خطي من طرفي المحور — المكتبة بترجّع 0 لبعض الأسعار برّه النطاق،
+       وده كان بيخلي الرسمة تتحشر على حرف الشارت بدل مكانها الصح. */
+    try {
+      const sz = this.plotSize();
+      const tp = this.series.coordinateToPrice(0), bp = this.series.coordinateToPrice(sz.h);
+      if (tp != null && bp != null && tp !== bp && isFinite(tp) && isFinite(bp)) return (tp - p) / (tp - bp) * sz.h;
+    } catch (e) {}
+    try { return this.series.priceToCoordinate(p); } catch (e) { return null; }
+  }
   y2p(y) { return this.series.coordinateToPrice(y); }
   plotSize() {
     const w = this.wrap.clientWidth, h = this.wrap.clientHeight;
@@ -177,33 +211,131 @@ class Pane {
   }
 
   /* ---- data ---- */
-  async setSymbol(sym, keepTf) { this.sym = sym; this.dead = false; this.drawings = this.ldDr(sym); this.sel = null; this.noMore = false; if (!keepTf && sym.k === 's' && !YF[this.tf]) this.tf = '1d'; await this.load(); saveCfg(); refreshTop(); }
-  async setTf(tf) { if (this.sym.k === 's' && !YF[tf]) { toast('الفريم ده مش متاح للأسهم'); return; } this.tf = tf; this.noMore = false; await this.load(); saveCfg(); refreshTop(); }
-  async load() {
-    this.exitReplay(true); this.stopLive(); this.head(true);
-    this.drawings = this.ldDr(this.sym);
-    try {
-      const r = await loadCandles(this.sym, this.tf);
-      if (!this.alive) return;
-      if (!r.candles.length) throw new Error('لا توجد بيانات');
-      this.raw = r.candles; this.data = this.applyCtype(this.raw); this.name = r.name || ''; this.cur = r.currency || '';
-      const p = this.data[this.data.length - 1].close;
-      this.series.applyOptions({ priceFormat: { type: 'price', precision: precisionFor(p), minMove: Math.pow(10, -precisionFor(p)) } });
-      this.series.setData(this.data);
-      /* v91: الشموع تترسم الأول، وحساب المؤشرات/SMC يتأجل فريم واحد بعد الرسم */
-      this.chart.timeScale().applyOptions({ rightOffset: 8 });
-      const n = this.data.length; const fix = () => this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 120), to: n + 8 }); fix();
+  async setSymbol(sym, keepTf) { this.sym = sym; this.dead = false; this.drawings = this.ldDr(sym); this.sel = null; this.noMore = false; if (!keepTf && sym.k === 's' && !YF[this.tf]) this.tf = '1d'; await this.load({ reloadDr: true }); saveCfg(); refreshTop(); }
+  /* v121: تبديل الفريم = نفس النافذة الزمنية + تمريرة رسم واحدة (من غير ما المؤشرات أو الرسومات تتبني تاني) */
+  async setTf(tf) {
+    if (tf === this.tf) return;
+    if (this.sym.k === 's' && !YF[tf]) { toast('الفريم ده مش متاح للأسهم'); return; }
+    const view = this.captureView();   /* لازم قبل تغيير الفريم — الحساب بيعتمد على فريم البيانات الحالية */
+    const wasRp = !!(this.rp);
+    if (wasRp) this.exitReplay(true);
+    this.tf = tf; this.noMore = false;
+    await this.load({ keepView: true, view });
+    if (wasRp) this.startReplay();   /* v131: تبديل الفريم مبيقصّيش الإعادة — بيفضل الشريط ظاهر تختار شمعة على الفريم الجديد */
+    saveCfg(); refreshTop();
+  }
+  /* v121: نافذة الرؤية بتتخزن بالوقت مش بعدد الشموع — الفريم الجديد يفتح على نفس اللحظة اللي كان عليها */
+  captureView() {
+    const n = this.data.length; if (!n) return null;
+    let r = null; try { r = this.chart.timeScale().getVisibleLogicalRange(); } catch (e) { return null; }
+    if (!r || !isFinite(r.from) || !isFinite(r.to)) return null;
+    const fromT = this.timeOfIdx(r.from), toT = this.timeOfIdx(r.to);
+    if (!isFinite(fromT) || !isFinite(toT) || toT <= fromT) return null;
+    return { fromT, toT };
+  }
+  /* v122: النطاق لازم يفضل جوه الشموع المحمّلة. قبل كده نافذة قديمة على فريم أكبر كانت بتطلع أرقام برّه البيانات
+     (شمعة واحدة ظاهرة والمحور بيتلخبط). دلوقتي: قص على حدود البيانات، ولو النافذة ضيقة جدًا نوسّعها من ناحية اليمين. */
+  applyView(v) {
+    const ts = this.chart.timeScale(), n = this.data.length;
+    const RIGHT = 8, LEFT = 4, MIN_BARS = 20, MAX_BARS = 200;
+    const fallback = () => { try { ts.setVisibleLogicalRange({ from: Math.max(0, n - 120), to: n + RIGHT }); } catch (e) {} };
+    if (!v || n < 2) return fallback();
+    let from = this.idxOfTime(v.fromT), to = this.idxOfTime(v.toT);
+    if (from == null || to == null || !isFinite(from) || !isFinite(to)) return fallback();
+    if (to < 0 || from > n + RIGHT) return fallback();          /* النافذة كلها برّه البيانات */
+    to = Math.min(to, n + RIGHT);
+    from = Math.max(from, -LEFT);
+    if (to - from > MAX_BARS) { from = to - MAX_BARS; }        /* على الموبايل ما ينفعش نعرض ٥٠٠ شمعة في ٣٠٠ بكسل */
+    if (to - from > n + LEFT + RIGHT) from = to - (n + LEFT + RIGHT);
+    if (to - from < MIN_BARS) { from = to - MIN_BARS; }
+    if (from < -LEFT) { from = -LEFT; to = Math.max(to, from + MIN_BARS); }
+    if (to > n + RIGHT) { to = n + RIGHT; from = Math.max(-LEFT, to - MIN_BARS); }
+    if (!(to - from >= 2)) return fallback();
+    try { ts.setVisibleLogicalRange({ from, to }); } catch (e) { fallback(); }
+    try { this.guardAxis(ts.getVisibleLogicalRange()); } catch (e) {}
+  }
+  /* v121: كل حاجة بتتطبق في تمريرة واحدة — شموع + مؤشرات + SMC + الهيدر + نطاق الرؤية، من غير ما الرسومات تظهر بعدها بفريم */
+  applyData(r, view, single) {
+    this.raw = r.candles; this.data = this.applyCtype(this.raw); this.name = r.name || ''; this.cur = r.currency || '';
+    const p = this.data[this.data.length - 1].close;
+    this.series.applyOptions({ priceFormat: { type: 'price', precision: precisionFor(p), minMove: Math.pow(10, -precisionFor(p)) } });
+    this.series.setData(this.data);
+    this.chart.timeScale().applyOptions({ rightOffset: 8 });
+    if (single) {
+      this.refreshInd(); this.runSMC(); this.head(false); this.updateHtf(); this.applyView(view);
+    } else {
+      const n = this.data.length; const fix = () => { try { this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 120), to: n + 8 }); } catch (e) {} };
+      fix();
       const post = () => { try { this.refreshAll(); } catch (e) {} try { fix(); } catch (e) {} };
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(post, 0)); else post();
       setTimeout(fix, 250);
-      this.dead = false; this.errMsg = null; S.last[symKey(this.sym)] = p; this.startLive();
-    } catch (e) {
-      this.dead = true; this.raw = []; this.data = []; this.name = ''; this.cur = ''; this.errMsg = 'تعذر تحميل ' + this.sym.s + ' — البيانات غير متاحة هنا';
-      try { this.series.setData([]); this.refreshInd(); this.runSMC(); this.setPriceType && this.setPriceType(this.ctype || S.ctype); } catch (_) {}
-      this.head(false, 'تعذر تحميل ' + this.sym.s + ' — البيانات غير متاحة هنا');
-      toast('تعذر تحميل ' + this.sym.s); this.sig = null; return;
     }
-    this.head(false); this.sig = null;
+    this.dead = false; this.errMsg = null; this.unknownSym = false; this.deadTitle = ''; S.last[symKey(this.sym)] = p; this.startLive();
+    this.sig = null;
+    /* v121: بعد ما الشارت يستقر، بنجيب الفريمين اللي جنبه في الخلفية — التنقل بينهم بعد كده يبقى فوري */
+    clearTimeout(this._pfT); this._pfT = setTimeout(() => this.prefetchNeighbours(), 1800);
+  }
+  prefetchNeighbours() {
+    if (!this.alive) return;
+    const keys = Object.keys(TFS), i = keys.indexOf(this.tf);
+    const near = [keys[i - 1], keys[i + 1]].filter((t) => t && (!(this.sym.k === 's') || YF[t]));
+    for (const tf of near) {
+      const ck = symKey(this.sym) + '|' + tf, h = _candleCache.get(ck);
+      if (h && Date.now() - h.t < 45000) continue;
+      const sym = this.sym;
+      loadCandles(sym, tf).then((r) => { if (r && r.candles && r.candles.length) _candleCache.set(ck, { t: Date.now(), r }); }).catch(() => {});
+    }
+  }
+  async load(o) {
+    o = o || {};
+    const keepView = !!o.keepView;
+    const tok = this._tok = (this._tok || 0) + 1;
+    this.exitReplay(true); this.stopLive();
+    if (!keepView) this.head(true);
+    if (o.reloadDr) this.drawings = this.ldDr(this.sym);
+    const view = o.view !== undefined ? o.view : (keepView ? this.captureView() : null);
+    const ck = symKey(this.sym) + '|' + this.tf;
+    const hit = keepView ? _candleCache.get(ck) : null;
+    try {
+      let r;
+      if (hit && Date.now() - hit.t < 45000) r = hit.r;
+      else {
+        r = await loadCandles(this.sym, this.tf);
+        if (!this.alive || tok !== this._tok) return;   /* v121: نتيجة قديمة بعد تبديل تاني — تتجاهل */
+        if (r && r.venue && r.venue !== venueOf(this.sym)) {
+          const old = VEN[venueOf(this.sym)] || venueOf(this.sym);
+          this.sym = { k: 'c', s: r.symUsed, x: r.venue };
+          toast('الشموع من ' + VEN[r.venue] + ' — ' + old + ' ملهاش تداول كفاية على ' + this.tf);
+          refreshTop();
+        }
+        /* v134: لو الفريم فاضي (مفيش تداول) على رمز مرمّز، نرفع الفريم تلقائيًا بدل شارت ميت */
+        if (r && r.candles && r.candles.length && this.sym.k === 'c' && !this.rp) {
+          const zr = (a) => a.slice(-200).filter((c) => !c.volume).length / Math.min(200, a.length);
+          if (zr(r.candles) > 0.8) {
+            const ord = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'], i0 = ord.indexOf(this.tf);
+            for (let k = i0 + 1; k < ord.length; k++) {
+              const r2 = await loadCandles(this.sym, ord[k]);
+              if (zr(r2.candles) < 0.5) { toast('مفيش تداول كفاية على ' + this.tf.toUpperCase() + ' لهذا الرمز — الشارت اتحول لـ ' + ord[k].toUpperCase()); this.tf = ord[k]; r = r2; saveCfg(); refreshTop(); break; }
+            }
+          }
+        }
+        _candleCache.set(ck, { t: Date.now(), r });
+      }
+      if (!r.candles.length) throw new Error('لا توجد بيانات');
+      this.applyData(r, view, keepView);
+    } catch (e) {
+      if (tok !== this._tok) return;
+      this.dead = true; this.raw = []; this.data = []; this.name = ''; this.cur = '';
+      /* v140: رمز مش معروف خالص ← رسالة مفهومة بدل «الرمز غير متاح» */
+      const _em = String((e && e.message) || '');
+      this.unknownSym = (this.sym.k !== 'c') && !aliasLookup(this.sym.s) && /no data|delisted|not found|لا توجد بيانات/i.test(_em);
+      const _msg = this.unknownSym ? 'الرمز غير معروف — جرّب XAUUSD أو US100 أو اكتب اسم المعدن بالعربي (ذهب، فضة، نفط)' : 'تعذر تحميل ' + this.sym.s + ' — البيانات غير متاحة هنا';
+      this.deadTitle = this.unknownSym ? 'الرمز غير معروف' : '';
+      this.errMsg = _msg;
+      try { this.series.setData([]); this.refreshInd(); this.runSMC(); this.setPriceType && this.setPriceType(this.ctype || S.ctype); } catch (_) {}
+      this.head(false, _msg);
+      toast(this.unknownSym ? 'الرمز غير معروف' : 'تعذر تحميل ' + this.sym.s); this.sig = null; return;
+    }
   }
   async loadOlder() {
     this.loadingOld = true;
@@ -219,18 +351,38 @@ class Pane {
     } catch (e) { this.noMore = true; }
     this.loadingOld = false;
   }
-  refreshAll() { if (!this.alive) return; this.refreshInd(); this.runSMC(); this.head(false); this.sig = null; this.updateHtf(); }
+  refreshAll() { if (!this.alive) return; this.refreshInd(); this.runSMC(); this.head(false); this.sig = null; this.updateHtf(); try { this.guardAxis(this.chart.timeScale().getVisibleLogicalRange()); } catch (e) {} }
   runSMC() { this.smc = SMC.computeSMC(this.data); }
   startLive() {
     if (this.rp) return;
     if (this.sym.k === 'c') this.openWs(); else { this.poll = setInterval(() => this.pollStock(), 60000); }
   }
-  stopLive() { if (this.ws) { this.ws.onclose = null; try { this.ws.close(); } catch (e) {} this.ws = null; } clearInterval(this.poll); clearTimeout(this.wsT); }
+  stopLive() { if (this.ws) { this.ws.onclose = null; try { this.ws.close(); } catch (e) {} this.ws = null; } clearInterval(this.poll); clearInterval(this.ping); clearTimeout(this.wsT); }
   openWs() {
-    const host = this.wsFail % 2 ? 'wss://data-stream.binance.vision/ws/' : 'wss://stream.binance.com:9443/ws/';
-    const ws = this.ws = new WebSocket(host + this.sym.s.toLowerCase() + '@kline_' + ((typeof AGR !== 'undefined' && AGR[this.tf]) || this.tf));
-    ws.onmessage = (m) => { try { const k = JSON.parse(m.data).k; if (k) this.tick({ time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v, tb: +k.V }); } catch (e) {} };
-    ws.onclose = () => { if (!this.alive || this.rp) return; this.wsFail++; if (this.wsFail > 12) { this.wsDead = true; return; } const d = Math.min(30000, 3000 * Math.pow(2, Math.min(this.wsFail - 1, 4))); this.wsT = setTimeout(() => this.openWs(), d); };
+    const x = venueOf(this.sym), iv = (typeof AGR !== 'undefined' && AGR[this.tf]) || this.tf;
+    const retry = () => { if (!this.alive || this.rp) return; this.wsFail++; if (this.wsFail > 12) { this.wsDead = true; return; } const d = Math.min(30000, 3000 * Math.pow(2, Math.min(this.wsFail - 1, 4))); this.wsT = setTimeout(() => this.openWs(), d); };
+    let ws;
+    if (x === 'bybit') {
+      ws = new WebSocket(XWS.bybit);
+      ws.onopen = () => ws.send(JSON.stringify({ op: 'subscribe', args: ['kline.' + (XTF.bybit[iv] || '60') + '.' + this.sym.s] }));
+      ws.onmessage = (m) => { try { const j = JSON.parse(m.data); const k = j && j.data && j.data[0]; if (k && k.start) this.tick({ time: Math.floor(+k.start / 1000), open: +k.open, high: +k.high, low: +k.low, close: +k.close, volume: +k.volume, tb: +k.turnover }); } catch (e) {} };
+    } else if (x === 'okx') {
+      ws = new WebSocket(XWS.okx);
+      ws.onopen = () => ws.send(JSON.stringify({ op: 'subscribe', args: [{ channel: 'candle' + (XTF.okx[iv] || '1H'), instId: this.sym.s }] }));
+      ws.onmessage = (m) => { try { const j = JSON.parse(m.data); const k = j && j.data && j.data[0]; if (k && k.length) this.tick({ time: Math.floor(+k[0] / 1000), open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5], tb: +k[6] }); } catch (e) {} };
+    } else if (x === 'gate') {
+      ws = new WebSocket(XWS.gate);
+      ws.onopen = () => ws.send(JSON.stringify({ time: Math.floor(Date.now() / 1000), channel: 'spot.candlesticks', event: 'subscribe', payload: [XTF.gate[iv] || '1h', this.sym.s] }));
+      ws.onmessage = (m) => { try { const j = JSON.parse(m.data); const k = j && j.result; if (k && k.t) this.tick({ time: +k.t, open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v, tb: 0 }); } catch (e) {} };
+    } else {
+      const host = this.wsFail % 2 ? 'wss://data-stream.binance.vision/ws/' : 'wss://stream.binance.com:9443/ws/';
+      ws = new WebSocket(host + this.sym.s.toLowerCase() + '@kline_' + iv);
+      ws.onmessage = (m) => { try { const k = JSON.parse(m.data).k; if (k) this.tick({ time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v, tb: +k.V }); } catch (e) {} };
+    }
+    this.ws = ws; ws.onclose = retry;
+    /* v133: ping عشان المنصات التانية ما تقفلش الاتصال */
+    clearInterval(this.ping);
+    if (x !== 'binance') this.ping = setInterval(() => { try { if (ws.readyState === 1) ws.send(x === 'okx' ? 'ping' : JSON.stringify({ op: 'ping' })); } catch (e) {} }, 18000);
   }
   tick(c) {
     if (!this.alive) return;
@@ -254,10 +406,21 @@ class Pane {
   refreshInd() {
     const d = this.data, I = S.ind, C = I.c;
     this.vol.setData(I.vol ? d.map((c) => this.volPt(c)) : []);
-    this.maS.forEach((s) => this.chart.removeSeries(s)); this.maS = [];
-    I.ma.forEach((m) => { if (!m.on) return; const s = this.chart.addLineSeries({ color: m.color, lineWidth: m.w || 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }); s.setData(m.type === 'ema' ? emaS(d, m.len) : smaS(d, m.len)); this.maS.push(s); });
-    (this.bbS || []).forEach((s) => this.chart.removeSeries(s)); this.bbS = [];
-    if (I.boll) { const q = C.boll, b = bollS(d, q.len, q.mult); [[b.u, q.color, 0], [b.l, q.color, 0], [b.mid, q.mid, 2]].forEach(([arr, col, st]) => { const s = this.chart.addLineSeries({ color: col, lineWidth: q.w, lineStyle: st, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }); s.setData(arr); this.bbS.push(s); }); }
+    /* v121: لو إعدادات المتوسطات/البولنجر زي ما هي، بنحدّث بياناتها بس — مفيش مسح وإعادة إنشاء سيريز كل مرة */
+    const maOn = I.ma.filter((m) => m.on);
+    const maKey = maOn.map((m) => m.type + ':' + m.len + ':' + m.color + ':' + (m.w || 1.5)).join(',');
+    const bbKey = I.boll ? JSON.stringify(C.boll) : '';
+    const reuse = this._maKey === maKey && this._bbKey === bbKey && this.maS.length === maOn.length && (this.bbS || []).length === (I.boll ? 3 : 0);
+    if (reuse) {
+      maOn.forEach((m, i) => this.maS[i].setData(m.type === 'ema' ? emaS(d, m.len) : smaS(d, m.len)));
+      if (I.boll) { const q = C.boll, b = bollS(d, q.len, q.mult); this.bbS[0].setData(b.u); this.bbS[1].setData(b.l); this.bbS[2].setData(b.mid); }
+    } else {
+      this._maKey = maKey; this._bbKey = bbKey;
+      this.maS.forEach((s) => this.chart.removeSeries(s)); this.maS = [];
+      maOn.forEach((m) => { const s = this.chart.addLineSeries({ color: m.color, lineWidth: m.w || 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }); s.setData(m.type === 'ema' ? emaS(d, m.len) : smaS(d, m.len)); this.maS.push(s); });
+      (this.bbS || []).forEach((s) => this.chart.removeSeries(s)); this.bbS = [];
+      if (I.boll) { const q = C.boll, b = bollS(d, q.len, q.mult); [[b.u, q.color, 0], [b.l, q.color, 0], [b.mid, q.mid, 2]].forEach(([arr, col, st]) => { const s = this.chart.addLineSeries({ color: col, lineWidth: q.w, lineStyle: st, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }); s.setData(arr); this.bbS.push(s); }); }
+    }
     for (const k of ['rsi', 'macd', 'stoch', 'atr']) {
       const host = $('.sub.' + k, this.el); host.classList.toggle('show', !!I[k]);
       if (I[k]) { if (!this['ch_' + k]) this.mkSub(k); }
@@ -267,19 +430,27 @@ class Pane {
     if (I.rsi && this.rsiL) { const q = C.rsi; this.rsiL.applyOptions({ color: q.color, lineWidth: q.w }); pl(this.rsiL, '_plr', [q.ob, q.os]); this.rsiL.setData(rsiS(d, q.len)); lab('rsi', 'RSI ' + q.len); }
     if (I.stoch && this.skL) { const q = C.stoch, o = stochS(d, q.len, q.sk, q.sd); this.skL.applyOptions({ color: q.ck, lineWidth: q.w }); this.sdL.applyOptions({ color: q.cd, lineWidth: q.w }); pl(this.skL, '_pls', [q.ob, q.os]); this.skL.setData(o.K); this.sdL.setData(o.D); lab('stoch', `Stoch ${q.len} ${q.sk} ${q.sd}`); }
     if (I.atr && this.atrL) { const q = C.atr; this.atrL.applyOptions({ color: q.color, lineWidth: q.w }); this.atrL.setData(atrS(d, q.len)); lab('atr', 'ATR ' + q.len); }
-    (this.xS || []).forEach((x) => this.chart.removeSeries(x)); this.xS = [];
-    const addL = (arr, color, w = 1.5, st = 0) => { const x = this.chart.addLineSeries({ color, lineWidth: w, lineStyle: st, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }); x.setData(arr); this.xS.push(x); };
-    if (I.vwap) addL(vwapS(d, this.ivl()), C.vwap.color, C.vwap.w);
-    if (I.st) { const q = C.st, o = supertrendS(d, q.len, q.mult); addL(o.up, q.up, q.w); addL(o.dn, q.dn, q.w); }
-    if (I.ich) { const q = C.ich, o = ichiS(d, this.ivl(), q.t, q.k, q.b); addL(o.ten, q.ct, q.w); addL(o.kij, q.ck, q.w); addL(o.sa, q.ca, q.w, 2); addL(o.sb, q.cb, q.w, 2); }
+    /* v121: نفس الحكاية لـVWAP/سوبرترند/إيشيموكو — نفس السيريز، بيانات جديدة */
+    const xs = [];
+    if (I.vwap) xs.push({ color: C.vwap.color, w: C.vwap.w, st: 0, data: () => vwapS(d, this.ivl()) });
+    if (I.st) { const q = C.st; let o = null; const O = () => (o = o || supertrendS(d, q.len, q.mult)); xs.push({ color: q.up, w: q.w, st: 0, data: () => O().up }); xs.push({ color: q.dn, w: q.w, st: 0, data: () => O().dn }); }
+    if (I.ich) { const q = C.ich; let o = null; const O = () => (o = o || ichiS(d, this.ivl(), q.t, q.k, q.b)); xs.push({ color: q.ct, w: q.w, st: 0, data: () => O().ten }); xs.push({ color: q.ck, w: q.w, st: 0, data: () => O().kij }); xs.push({ color: q.ca, w: q.w, st: 2, data: () => O().sa }); xs.push({ color: q.cb, w: q.w, st: 2, data: () => O().sb }); }
+    const xKey = xs.map((x) => x.color + ':' + x.w + ':' + x.st).join('|');
+    if (this._xKey === xKey && (this.xS || []).length === xs.length) {
+      xs.forEach((x, i) => this.xS[i].setData(x.data()));
+    } else {
+      (this.xS || []).forEach((x) => { try { this.chart.removeSeries(x); } catch (e) {} }); this.xS = [];
+      xs.forEach((x) => { const ser = this.chart.addLineSeries({ color: x.color, lineWidth: x.w, lineStyle: x.st, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }); ser.setData(x.data()); this.xS.push(ser); });
+      this._xKey = xKey;
+    }
     if (I.macd && this.mH) { const q = C.macd, m = macdS(d, q.f, q.s, q.sg); m.hist.forEach((h) => { h.color = hexA(h.value >= 0 ? q.up : q.dn, 0.7); }); this.mH.setData(m.hist); this.mL.applyOptions({ color: q.cm, lineWidth: q.w }); this.mS.applyOptions({ color: q.cs, lineWidth: q.w }); this.mL.setData(m.ml); this.mS.setData(m.sl); lab('macd', `MACD ${q.f} ${q.s} ${q.sg}`); }
     setTimeout(() => this.syncSubs(this.chart.timeScale().getVisibleLogicalRange()), 60);
   }
   head(loading, err) {
     if (!loading && !err && this.dead && this.errMsg) err = this.errMsg;
     const h = $('.phead', this.el), d = this.data, l = d[d.length - 1];
-    $('.ps', h).textContent = this.sym.s + (this.name ? ' · ' + this.name.slice(0, 22) : '');
-    $('.pt', h).textContent = this.tf.toUpperCase() + (this.sym.k === 's' ? ' · متأخر' : ' · مباشر');
+    $('.ps', h).textContent = symDisp(this.sym) + (this.name ? ' · ' + this.name.slice(0, 22) : '');
+    { const x = venueOf(this.sym); $('.pt', h).textContent = this.tf.toUpperCase() + (this.sym.k === 's' ? ' · متأخر' : ' · ' + (x === 'binance' ? 'مباشر' : VEN[x] + ' مباشر')); }
     $('.o', h).innerHTML = err ? `<span class="dn">${err}</span>` : loading ? '<span>جاري التحميل...</span>' : l ? this.ohlc(l, d[d.length - 2]) : '';
   }
   ohlc(c, prev) {
@@ -306,23 +477,50 @@ class Pane {
   }
 
   /* ---- replay ---- */
-  startReplay() { this.exitReplay(true); this.rp = { state: 'pick' }; $('#replayBar').hidden = false; $('#replayMsg').textContent = 'اضغط على الشمعة اللي عايز تبدأ منها'; $('#rpPlay').textContent = '▶'; }
+  /* v131: شريط إعادة كامل — تشغيل/إيقاف، سرعات 0.5×/1×/2×/5×، خطوة شمعة لقدام ولورا، وقفل للرجوع للمباشر */
+  rpRate() { const v = +((S.rpSpd != null ? S.rpSpd : 1)); return { 0.5: 1600, 1: 800, 2: 400, 5: 160 }[v] || 800; }
+  updRpBar() {
+    const r = this.rp, bar = $('#replayBar'); if (!bar) return;
+    bar.classList.toggle('lock', !!(r && r.state === 'run'));
+    const lk = $('#rpLock'); if (lk) { lk.textContent = r ? '🔒' : '🔓'; lk.title = r && r.state === 'run' ? 'مقفول على الإعادة — اضغط للرجوع للمباشر' : 'الوضع المباشر'; }
+    const pb = $('#rpPlay'); if (pb) pb.textContent = r && r.playing ? '⏸' : '▶';
+    const sp = (S.rpSpd != null ? S.rpSpd : 1);
+    $$('#rpSpd button').forEach((b) => b.classList.toggle('on', +b.dataset.s === +sp));
+    const bk = $('#rpBack'); if (bk) bk.disabled = !(r && r.state === 'run' && r.idx > 1);
+    const st = $('#rpStep'); if (st) st.disabled = !(r && r.state === 'run' && r.idx < (this.full ? this.full.length - 1 : 0));
+  }
+  setRpSpd(v) { S.rpSpd = +v; try { store.set('rpSpd', S.rpSpd); } catch (e) {} const r = this.rp; if (r && r.playing) { this.pauseReplay(); this.playReplay(); } this.updRpBar(); }
+  startReplay() { this.exitReplay(true); this.rp = { state: 'pick' }; $('#replayBar').hidden = false; $('#replayMsg').textContent = 'اختار شمعة البداية من الشارت'; this.updRpBar(); }
   beginReplay(idx) {
     this.stopLive(); this.full = this.data.slice(); this.rp = { state: 'run', idx, playing: false };
     this.data = this.full.slice(0, idx + 1); this.series.setData(this.data); this.refreshAll();
-    $('#replayMsg').textContent = 'وضع الإعادة: شمعة ' + (idx + 1) + ' / ' + this.full.length;
+    $('#replayMsg').textContent = 'الشمعة ' + (idx + 1) + ' من ' + this.full.length;
     const n = this.data.length; this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 100), to: n + 10 });
+    this.updRpBar();
   }
   stepReplay() {
     const r = this.rp; if (!r || r.state !== 'run') return;
     if (r.idx >= this.full.length - 1) { this.pauseReplay(); toast('وصلنا لآخر شمعة'); return; }
     r.idx++; const c = this.full[r.idx]; this.data.push(c); this.series.update(c); if (S.ind.vol) this.vol.update(this.volPt(c));
     this.refreshInd(); this.runSMC(); this.sig = null; this.price(c.close);
-    $('#replayMsg').textContent = 'وضع الإعادة: شمعة ' + (r.idx + 1) + ' / ' + this.full.length;
+    $('#replayMsg').textContent = 'الشمعة ' + (r.idx + 1) + ' من ' + this.full.length;
     const rg = this.chart.timeScale().getVisibleLogicalRange(); if (rg && rg.to < this.data.length + 2) this.chart.timeScale().scrollToPosition(8, false);
+    this.updRpBar();
   }
-  playReplay() { const r = this.rp; if (!r || r.state !== 'run') return; if (r.playing) return this.pauseReplay(); r.playing = true; $('#rpPlay').textContent = '⏸'; r.t = setInterval(() => this.stepReplay(), +$('#rpSpeed').value); }
-  pauseReplay() { const r = this.rp; if (!r) return; clearInterval(r.t); r.playing = false; $('#rpPlay').textContent = '▶'; }
+  /* خطوة لورا: نشيل آخر شمعة ظاهرة */
+  stepBack() {
+    const r = this.rp; if (!r || r.state !== 'run') return;
+    if (r.idx <= 1) { toast('مفيش شموع قبل كده'); return; }
+    this.pauseReplay(); r.idx--;
+    this.data = this.full.slice(0, r.idx + 1); this.series.setData(this.data); if (S.ind.vol) this.vol.setData(this.data.map((x) => this.volPt(x)));
+    this.refreshAll();
+    $('#replayMsg').textContent = 'الشمعة ' + (r.idx + 1) + ' من ' + this.full.length;
+    this.updRpBar();
+  }
+  playReplay() { const r = this.rp; if (!r || r.state !== 'run') return; if (r.playing) return this.pauseReplay(); r.playing = true; this.updRpBar(); r.t = setInterval(() => this.stepReplay(), this.rpRate()); }
+  pauseReplay() { const r = this.rp; if (!r) return; clearInterval(r.t); r.playing = false; this.updRpBar(); }
+  /* القفل: قافل على الإعادة — الضغط بيفتح ويرجع للوضع المباشر */
+  toggleLock() { if (!this.rp) return; const was = this.rp.state === 'run'; this.exitReplay(false); if (!was) this.startLive(); toast('رجعنا للوضع المباشر'); }
   exitReplay(silent) {
     if (!this.rp) return; this.pauseReplay(); const was = this.rp.state === 'run'; this.rp = null; $('#replayBar').hidden = true;
     if (was && this.full) { this.data = this.full; this.full = null; this.series.setData(this.data); this.refreshAll(); if (!silent) { this.startLive(); } }
@@ -392,7 +590,21 @@ class Pane {
     const ctx = this.ctx, fs = Math.max(1, +d.fs || 13), fw = Math.min(900, Math.max(100, +d.fw || 600));
     ctx.font = fw + ' ' + fs + 'px sans-serif';
     const tw = ctx.measureText(d.text || '').width, pad = 4, hh = Math.max(fs + 9, 16), pos = d.tpos || 'inside';
-    const box = (x, y, anchor) => ({ x, y, w: tw + 2 * pad, h: hh, a: anchor, fs, tw, pad });
+    const box = (x, y, anchor) => {
+      let tw2 = tw, w = tw2 + 2 * pad, h = hh, tx = d.text || '';
+      let sz = null; try { sz = this.plotSize(); } catch (e) {}
+      if (sz && sz.w > 24 && sz.h > 24) {
+        /* v127: لو مرساة النص جوه الشارت — الزقه جوه الحد بدل ما يختفي (الشكوى 2026-12-27).
+           ولو المرساة نفسها برّه الشارت — ما يترسمش خالص (عشان ما يتكدسش على الحرف). */
+        const ax = anchor && anchor.x != null ? anchor.x : x, ay = anchor && anchor.y != null ? anchor.y : y;
+        if (!(ax >= 0 && ay >= 0 && ax <= sz.w && ay <= sz.h)) return { x, y, w, h, a: anchor, fs, tw: tw2, pad, off: true };
+        if (w > sz.w - 4) { tx = fitText(ctx, tx, sz.w - 4 - 2 * pad); tw2 = ctx.measureText(tx).width; w = tw2 + 2 * pad; }
+        const cx = Math.min(Math.max(x, 2), Math.max(2, sz.w - 2 - w));
+        const cy = Math.min(Math.max(y, 2), Math.max(2, sz.h - 2 - h));
+        return { x: cx, y: cy, w, h, a: anchor, fs, tw: tw2, pad, txt: tx, clamped: cx !== x || cy !== y };
+      }
+      return { x, y, w, h, a: anchor, fs, tw: tw2, pad, txt: tx };
+    };
     if (d.att) {
       const A = this.drawings.find((x) => x && String(x.id) === String(d.att));
       if (A) {
@@ -590,7 +802,8 @@ class Pane {
     const ts = this.chart.timeScale(), x0 = ts.logicalToCoordinate(d.length - 1);
     if (x0 == null) return;
     const bs = ts.options().barSpacing || 8, x1 = Math.max(x0 + bs / 2, ps.w);
-    ctx.save(); ctx.strokeStyle = up ? '#26a69a' : '#ef5350'; ctx.lineWidth = 1; ctx.setLineDash([]);
+    /* v129: خط السعر الحالي منقّط (dashed) بنفس لون لافتة السعر (أخضر/أحمر حسب الشمعة الأخيرة) — طلب المستخدم 2026-12-27 */
+    ctx.save(); ctx.strokeStyle = up ? '#26a69a' : '#ef5350'; ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
     ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); ctx.restore();
   }
   /* v108: كل رسمة جديدة بتاخد الافتراضيات المحفوظة (السمك/النمط/حجم النص/الموضع/المحاذاة)،
@@ -663,11 +876,28 @@ class Pane {
     const sig = [r ? r.from.toFixed(2) + r.to.toFixed(2) : '', this.p2y(1), this.p2y(1000), this.wrap.clientWidth, this.wrap.clientHeight, this.data.length, this.draft && this.draft.pts[1].t, this.sel && this.sel.id, this.dragCur ? 1 : 0, S.alerts.length, S.paper.pos.length, Math.round((S.last[symKey(this.sym)] || 0) * 100)].join('|');
     if (sig === this.sig) return; this.sig = sig; this.render();
   }
+  /* v122: محور السعر ما ينزلش تحت الصفر لأصل سعره موجب.
+     لو النطاق الظاهر بيقرب من الصفر (أسهم ليها تاريخ طويل بأسعار معدّلة بالسبليت) بنثبّت نطاق صريح
+     بحد أدنى موجب وهامش سفلي صفر، والمحور يبدأ من أقل سعر موجب بدل ما ينزل تحت الصفر. */
+  guardAxis(vr) {
+    if (!vr || !this.data.length) return;
+    const d = this.data, n = d.length;
+    const from = Math.max(0, Math.floor(vr.from)), to = Math.min(n - 1, Math.ceil(vr.to));
+    if (to < from) return;
+    let lo = Infinity, hi = -Infinity;
+    for (let i = from; i <= to; i++) { const c = d[i]; if (!c) continue; if (c.low < lo) lo = c.low; if (c.high > hi) hi = c.high; }
+    if (!isFinite(lo) || !isFinite(hi) || hi <= 0) return;
+    const want = (lo > 0 && lo < hi * 0.12) ? 0 : 0.18;
+    if (this._bm === want) return;
+    this._bm = want;
+    try { this.chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: want } }); } catch (e) {}
+  }
   render() {
+    try { this.guardAxis(this.chart.timeScale().getVisibleLogicalRange()); } catch (e) {}
     const ctx = this.ctx, d = window.devicePixelRatio || 1, W = this.wrap.clientWidth, H = this.wrap.clientHeight;
     ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, W, H);
     if (!this.data.length) return;
-    const ps = this.plotSize(); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, ps.w, ps.h); ctx.clip();
+    const ps = this.plotSize(); CLIPW = ps.w; CLIPH = ps.h; ctx.save(); ctx.beginPath(); ctx.rect(0, 0, ps.w, ps.h); ctx.clip();
     try { this.drawSMC(ctx, ps); this.drawAll(ctx, ps); this.drawLast(ctx, ps); this.drawCur(ctx, ps); } catch (e) { /* ignore transient coordinate errors */ }
     ctx.restore();
   }
@@ -676,7 +906,7 @@ class Pane {
     const ts = this.chart.timeScale(), X = (i) => ts.logicalToCoordinate(i), Y = (p) => this.series.priceToCoordinate(p);
     const bs = ts.options().barSpacing || 8, right = X(this.data.length - 1) + bs / 2, W = ps.w;
     const lab = (t, x, y, col, bg) => { if (!cfg.labels || bs < 3.5) return; ctx.font = '600 10px sans-serif'; const w = ctx.measureText(t).width + 6; if (bg) { ctx.fillStyle = 'rgba(19,23,34,.75)'; ctx.fillRect(x - w / 2, y - 7, w, 14); } ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y); };
-    if (cfg.fvg) for (const f of o.fvgs) { const x1 = X(f.idx), x2 = Math.min(right, X(f.end)), y1 = Y(f.top), y2 = Y(f.bottom); if (x1 == null || y1 == null) continue; ctx.fillStyle = hexA(f.dir > 0 ? cfg.cb : cfg.cr, cfg.fvgA); ctx.fillRect(x1, y1, x2 - x1, y2 - y1); ctx.fillStyle = f.dir > 0 ? cfg.cb : cfg.cr; ctx.font = '9px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; if (cfg.labels && bs >= 3.5) ctx.fillText('FVG', x1 + 2, Math.min(y1, y2) + 1); }
+    if (cfg.fvg) for (const f of o.fvgs) { const x1 = X(f.idx), x2 = Math.min(right, X(f.end)), y1 = Y(f.top), y2 = Y(f.bottom); if (x1 == null || y1 == null) continue; ctx.fillStyle = hexA(f.dir > 0 ? cfg.cb : cfg.cr, cfg.fvgA); ctx.fillRect(x1, y1, x2 - x1, y2 - y1); ctx.fillStyle = f.dir > 0 ? cfg.cb : cfg.cr; ctx.font = '9px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; if (cfg.labels && bs >= 3.5) ctx.fillText('FVG', Math.max(x1 + 2, 2), Math.min(y1, y2) + 1); }
     if (cfg.ob) for (const b of o.obs) { const x1 = X(b.idx), y1 = Y(b.top), y2 = Y(b.bottom); if (x1 == null || y1 == null) continue; const T = cfg.tch !== false, c = T ? '#b48ce6' : (b.dir > 0 ? cfg.cb : cfg.cr); ctx.fillStyle = hexA(c, T ? Math.min(cfg.obA, 0.22) : cfg.obA); ctx.fillRect(x1, y1, right - x1, y2 - y1); if (!T) { ctx.strokeStyle = hexA(c, 0.8); ctx.lineWidth = 1; ctx.strokeRect(x1, y1, right - x1, y2 - y1); lab(`OB ${b.score}/3${b.fresh && cfg.star !== false ? ' ★' : ''}`, Math.max(x1 + 30, 30), Math.min(y1, y2) + 8, c, false); } else { const ym = (y1 + y2) / 2; ctx.strokeStyle = hexA(c, 0.35); ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(x1, ym); ctx.lineTo(right, ym); ctx.stroke(); ctx.setLineDash([]); lab('0.5', right - 14, ym - 7, c); lab(`OB${b.dir > 0 ? '▲' : '▼'}${b.fresh && cfg.star !== false ? '★' : ''}`, Math.max(x1 + 18, 18), Math.min(y1, y2) + 7, c); } }
     if (cfg.eq) for (const e of o.eqs) { const x1 = X(e.from), y = Y(e.price); if (x1 == null || y == null) continue; ctx.strokeStyle = cfg.ce; ctx.setLineDash([4, 3]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(right, y); ctx.stroke(); ctx.setLineDash([]); lab(e.type, right - 22, y - 8, cfg.ce); }
     const T = cfg.tch !== false, GR = '#8b93a7', lab9 = (t, x, y, col, bg) => { if (!cfg.labels || bs < 3.5) return; ctx.font = '500 9px sans-serif'; if (bg) { const w = ctx.measureText(t).width + 4; ctx.fillStyle = 'rgba(19,23,34,.85)'; ctx.fillRect(x - w / 2, y - 6, w, 12); } ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y); };
@@ -688,7 +918,29 @@ class Pane {
   drawAll(ctx, ps) {
     const W = ps.w;
     if (S.hideDr) return;
-    for (const d of this.drawings) this.drawShape(ctx, d, d === this.sel, W);
+    /* v128: عنوانين بنفس النص فوق بعضهم (رسمتين مكررين) → واحد بس يترسم */
+    NOLBL = new Set();
+    const seenL = [];
+    for (let i = this.drawings.length - 1; i >= 0; i--) {
+      const d = this.drawings[i]; if (!d || d.type === 'text' || !d.label) continue;
+      const P = this.scr(d).filter((q) => q.x != null && q.y != null); if (!P.length) continue;
+      const q = this.labelPos(d, P, W); if (!q) continue;
+      if (seenL.some((r) => r.t === d.label && Math.abs(r.x - q.x) < 26 && Math.abs(r.y - q.y) < 26)) NOLBL.add(d);
+      else seenL.push({ t: d.label, x: q.x, y: q.y });
+    }
+    /* v125: نصوص فوق بعضها؟ واحد بس اللي يترسم — الأحدث (آخر واحد اتضاف) اللي يكسب */
+    const skipT = new Set(), taken = [];
+    const txts = this.drawings.filter((d) => d && d.type === 'text');
+    for (let i = txts.length - 1; i >= 0; i--) {
+      const d = txts[i];
+      if (d === this.sel) { taken.push({ sel: true }); continue; }
+      const B = this.tbox(d);
+      if (!B || B.off) { skipT.add(d); continue; }
+      const hit = taken.some((r) => r && !r.sel && !(B.x + B.w < r.x || r.x + r.w < B.x || B.y + B.h < r.y || r.y + r.h < B.y));
+      if (hit) { skipT.add(d); continue; }
+      taken.push({ x: B.x, y: B.y, w: B.w, h: B.h });
+    }
+    for (const d of this.drawings) { if (skipT.has(d)) continue; this.drawShape(ctx, d, d === this.sel, W); }
     if (this.draft) { this.drawShape(ctx, this.draft, false, W, true); const q = this.scr(this.draft)[0]; if (q && q.x != null) { ctx.strokeStyle = this.draft.color; ctx.fillStyle = this.draft.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, 9, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(q.x, q.y, 3, 0, 7); ctx.fill(); const e = this.scr(this.draft)[1]; if (e && Math.hypot(e.x - q.x, e.y - q.y) > 4) { ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 7); ctx.stroke(); } } }
     if (this.meas) this.drawShape(ctx, this.meas, false, W);
     // alerts + paper positions for this symbol
@@ -746,33 +998,74 @@ class Pane {
     }
     else if (d.type === 'text') {
       /* v108: النص بيترسم حسب موضعه (داخل/فوق/تحت/يمين/شمال) ومحاذاته، والحجم من إعدادات الرسم */
-      const B = this.tbox(d); if (!B) { ctx.shadowBlur = 0; ctx.setLineDash([]); return; }
+      const B = this.tbox(d); if (!B || B.off) { ctx.shadowBlur = 0; ctx.setLineDash([]); return; }
       if (d.nobg !== true) { ctx.fillStyle = 'rgba(19,23,34,.8)'; ctx.fillRect(B.x, B.y, B.w, B.h); ctx.strokeStyle = col; ctx.lineWidth = sel ? 2 : 1; ctx.strokeRect(B.x, B.y, B.w, B.h); }
       else if (sel) { ctx.setLineDash([4, 3]); ctx.strokeStyle = hexA(base, 0.75); ctx.lineWidth = 1; ctx.strokeRect(B.x, B.y, B.w, B.h); ctx.setLineDash([]); }
       const al = d.tal || 'center';
       ctx.fillStyle = col; ctx.textAlign = al === 'left' ? 'left' : al === 'right' ? 'right' : 'center'; ctx.textBaseline = 'middle';
       const tx = al === 'left' ? B.x + B.pad : al === 'right' ? B.x + B.w - B.pad : B.x + B.w / 2;
-      ctx.fillText(d.text || '', tx, B.y + B.h / 2);
+      ctx.fillText(B.txt != null ? B.txt : (d.text || ''), tx, B.y + B.h / 2);
       /* نص صغير جدا (1px) ما يضيعش: نقطة مرساة رفيعة على مكان النص */
       if (B.fs < 8) { ctx.fillStyle = hexA(base, 0.9); ctx.beginPath(); ctx.arc(B.a.x, B.a.y, 2.5, 0, 7); ctx.fill(); }
     }
     ctx.shadowBlur = 0; ctx.setLineDash([]);
     if (d.pl && (d.type === 'trend' || d.type === 'ray' || d.type === 'arrow' || d.type === 'channel' || d.type === 'fork')) P.slice(0, d.type === 'channel' || d.type === 'fork' ? 3 : 2).forEach((q, k) => tag(ctx, fmtP(d.pts[k].p), q.x, q.y - 14, base, 'center'));
-    if (d.label && d.type !== 'text') { const q = this.labelPos(d, P, W); if (q) plainText(ctx, d.label, q.x, q.y, base, q.al); }
+    if (d.label && d.type !== 'text' && !NOLBL.has(d)) {
+      const q = this.labelPos(d, P, W);
+      if (q) {
+        /* v128: عنوان الرسمة يفضل ظاهر عند الحد ما دام جزء من الرسمة ظاهر — يتزحزح لجوه بدل ما يختفي */
+        const sz = this.plotSize();
+        if (P.some((v) => v.x >= 0 && v.x <= sz.w)) { q.x = Math.min(Math.max(q.x, 6), sz.w - 6); q.y = Math.min(Math.max(q.y, 10), sz.h - 10); plainText(ctx, d.label, q.x, q.y, base, q.al); }
+      }
+    }
   }
   dispose() { this.alive = false; cancelAnimationFrame(this.raf); this.stopLive(); this.exitReplay(true); this.ro.disconnect(); this.chart.remove(); ['rsi', 'macd', 'stoch', 'atr'].forEach((k) => this['ch_' + k] && this['ch_' + k].remove()); this.el.remove(); }
 }
-function tag(ctx, t, x, y, col, al = 'right') { ctx.font = '600 11px sans-serif'; const w = ctx.measureText(t).width + 10; const x0 = al === 'right' ? x - w : al === 'center' ? x - w / 2 : x; ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x0, y - 8, w, 17, 4) : ctx.rect(x0, y - 8, w, 17); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, x0 + 5, y + 0.5); }
+/* v127: حدود مساحة الشارت وقت الرسم.
+   v125 كان بيسقط أي نص مش داخل بالكامل، فالنص اللي عدّى الحد كان يختفي.
+   v127: المرساة جوه الشارت = النص يتزحزح لجوه ويترسم كامل؛ المرساة برّه الشارت = ما يترسمش. */
+let CLIPW = 0, CLIPH = 0;
+let NOLBL = new Set();
+function fitText(ctx, t, maxW) {
+  if (!t || maxW <= 0) return '';
+  if (ctx.measureText(t).width <= maxW) return t;
+  let s = t;
+  while (s.length > 1 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+  return s + '…';
+}
+function clampTxt(ax, ay, x0, y0, w, h) {
+  if (CLIPW <= 8 || CLIPH <= 8) return { x: x0, y: y0 };
+  if (!(ax >= 0 && ay >= 0 && ax <= CLIPW && ay <= CLIPH)) return null;
+  return { x: Math.min(Math.max(x0, 2), Math.max(2, CLIPW - 2 - w)), y: Math.min(Math.max(y0, 2), Math.max(2, CLIPH - 2 - h)) };
+}
+function tag(ctx, t, x, y, col, al = 'right') {
+  ctx.font = '600 11px sans-serif';
+  const w = ctx.measureText(t).width + 10;
+  const x0 = al === 'right' ? x - w : al === 'center' ? x - w / 2 : x;
+  const c = clampTxt(x, y, x0, y - 8, w, 17);
+  if (!c) return;
+  ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(c.x, c.y, w, 17, 4) : ctx.rect(c.x, c.y, w, 17); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, c.x + 5, c.y + 8.5);
+}
 /* v111: نص عادي من غير صندوق — زي تريدنج فيو (بحد رفيع غامق للقراءة فوق الشموع) */
 function plainText(ctx, t, x, y, col, al = 'center') {
   if (!t) return;
   ctx.save();
   ctx.font = '600 12px sans-serif';
-  ctx.textAlign = al === 'left' ? 'left' : al === 'right' ? 'right' : 'center';
+  const tw = ctx.measureText(t).width;
+  const x0 = al === 'left' ? x : al === 'right' ? x - tw : x - tw / 2;
+  /* v127: مرساة جوه الشارت = يتزحزح لجوه ويظهر؛ مرساة برّه = ما يترسمش */
+  /* v128: النص الأطول من الشارت يتقصّر بـ«…» بدل ما يتقص على الحرف */
+  const tt = CLIPW > 8 ? fitText(ctx, t, CLIPW - 10) : t;
+  const tw2 = tt === t ? tw : ctx.measureText(tt).width;
+  const x1 = al === 'left' ? x : al === 'right' ? x - tw2 : x - tw2 / 2;
+  const c = clampTxt(x, y, x1, y - 8, tw2, 16);
+  if (!c) { ctx.restore(); return; }
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,12,18,.85)'; ctx.lineJoin = 'round';
-  ctx.strokeText(t, x, y);
-  ctx.fillStyle = col; ctx.fillText(t, x, y);
+  ctx.strokeText(tt, c.x, c.y + 8);
+  ctx.fillStyle = col; ctx.fillText(tt, c.x, c.y + 8);
   ctx.restore();
 }
 function segDist(px, py, x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy; let t = l ? ((px - x1) * dx + (py - y1) * dy) / l : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy)); }
@@ -823,7 +1116,8 @@ function buildTfs() {
 }
 function refreshTop() {
   const p = S.act; if (!p) return;
-  $('#symLabel').textContent = p.sym.s; { const tb = $('#tfBtn'); if (tb) tb.textContent = p.tf + ' \u25be'; const tm = $('#tfMenu'); if (tm) $$('#tfMenu button').forEach((x) => x.classList.toggle('on', x.dataset.tf === p.tf)); }
+  { const sl = $('#symLabel'); const sd = symDisp(p.sym); sl.textContent = sd; sl.classList.toggle('lg', sd.length > 7); } { const vt = $('#venTag'); if (vt) { const vx = venueOf(p.sym); const sh = vx === 'binance' || vx === 'yahoo' ? '' : (VEN_SHORT[vx] || ''); vt.textContent = sh; vt.hidden = !sh; vt.title = sh ? 'البيانات من ' + VEN[vx] : ''; } }
+  { const tb = $('#tfBtn'); if (tb) tb.textContent = p.tf + ' \u25be'; const tm = $('#tfMenu'); if (tm) $$('#tfMenu button').forEach((x) => x.classList.toggle('on', x.dataset.tf === p.tf)); }
   $$('#layouts .tb').forEach((b) => b.classList.toggle('on', +b.dataset.l === S.layout)); $('#btnSMC').classList.toggle('on', S.smc.on);
   $$('.wrow').forEach((r) => r.classList.toggle('cur', r.dataset.k === symKey(p.sym)));
   p.updateHtf(); syncSel(); renderPaper(); renderAlerts();
@@ -857,7 +1151,11 @@ function uiConfirm(title, msg, okText, onYes) {
   });
 }
 $('#modal').addEventListener('pointerdown', (e) => { if (e.target.id === 'modal') closeModal(); });
-const STOCKS = [['AAPL', 'Apple'], ['MSFT', 'Microsoft'], ['GOOGL', 'Alphabet'], ['AMZN', 'Amazon'], ['NVDA', 'Nvidia'], ['TSLA', 'Tesla'], ['META', 'Meta'], ['NFLX', 'Netflix'], ['AMD', 'AMD'], ['^GSPC', 'S&P 500'], ['^IXIC', 'Nasdaq'], ['^DJI', 'Dow Jones'], ['COMI.CA', 'CIB مصر (EGX)'], ['HRHO.CA', 'هيرميس (EGX)'], ['TMGH.CA', 'طلعت مصطفى (EGX)'], ['EAST.CA', 'الشرقية للدخان (EGX)'], ['SWDY.CA', 'السويدي (EGX)'], ['ORAS.CA', 'أوراسكوم (EGX)'], ['ABUK.CA', 'أبوقير للأسمدة (EGX)'], ['FWRY.CA', 'فوري (EGX)'], ['ETEL.CA', 'المصرية للاتصالات (EGX)'], ['EFIH.CA', 'إي فاينانس (EGX)'], ['PHDC.CA', 'بالم هيلز (EGX)'], ['MNHD.CA', 'مدينة نصر (EGX)'], ['GC=F', 'الذهب (COMEX)']];
+const STOCKS = [['AAPL', 'Apple'], ['MSFT', 'Microsoft'], ['GOOGL', 'Alphabet'], ['AMZN', 'Amazon'], ['NVDA', 'Nvidia'], ['TSLA', 'Tesla'], ['META', 'Meta'], ['NFLX', 'Netflix'], ['AMD', 'AMD'], ['^GSPC', 'S&P 500'], ['^IXIC', 'Nasdaq'], ['^DJI', 'Dow Jones'], ['COMI.CA', 'CIB مصر (EGX)'], ['HRHO.CA', 'هيرميس (EGX)'], ['TMGH.CA', 'طلعت مصطفى (EGX)'], ['EAST.CA', 'الشرقية للدخان (EGX)'], ['SWDY.CA', 'السويدي (EGX)'], ['ORAS.CA', 'أوراسكوم (EGX)'], ['ABUK.CA', 'أبوقير للأسمدة (EGX)'], ['FWRY.CA', 'فوري (EGX)'], ['ETEL.CA', 'المصرية للاتصالات (EGX)'], ['EFIH.CA', 'إي فاينانس (EGX)'], ['PHDC.CA', 'بالم هيلز (EGX)'], ['MNHD.CA', 'مدينة نصر (EGX)'],
+  /* v133: صناديق مؤشرات شائعة (الذهب ليه قائمة خاصة فوق) */
+  ['SPY', 'SPDR S&P 500 ETF'], ['QQQ', 'Invesco Nasdaq 100 ETF'], ['VOO', 'Vanguard S&P 500 ETF'],
+  ['IWM', 'iShares Russell 2000 ETF'], ['DIA', 'SPDR Dow Jones ETF'], ['GLD', 'SPDR Gold Shares ETF'],
+  ['SLV', 'iShares Silver ETF'], ['TLT', 'iShares 20y Treasury ETF'], ['USO', 'United States Oil ETF']];
 let universe = null;
 async function loadUniverse() {
   if (universe) return universe;
@@ -865,19 +1163,53 @@ async function loadUniverse() {
   return universe;
 }
 async function openSearch(onPick) {
-  modal(`<div class="mh"><input id="q" class="in" placeholder="ابحث: BTC, ETHUSDT, AAPL, COMI.CA ..." autofocus><button class="btn" id="qc">✕</button></div><div class="mb" id="ql"><div class="muted">جاري تحميل كل عملات Binance...</div></div>`, async (bx) => {
-    $('#qc').onclick = closeModal; const u = await loadUniverse(); const q = $('#q'); q.focus();
+  modal(`<div class="mh"><input id="q" class="in" placeholder="ابحث: BTC, ETHUSDT, AAPL, SPY, ذهب ..." autofocus><button class="btn" id="qc">✕</button></div><div class="mb" id="ql"><div class="muted">جاري تحميل الرموز من Binance + Bybit + OKX + Gate...</div></div>`, async (bx) => {
+    $('#qc').onclick = closeModal;
+    const q = $('#q'); q.focus();
     const pick = (sym) => { closeModal(); (onPick || ((s) => S.act.setSymbol(s)))(sym); };
+    const box = () => $('#ql');
+    let uni = [], ys = [], ysQ = '', ysFor = '', db = null;
+    const row = (a, b, sym, tag) => { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = `<span><b>${a}</b> <small>${b}</small></span>${tag ? `<em class="vtag">${tag}</em>` : ''}`; r.onclick = () => pick(sym); box().appendChild(r); };
+    /* v133: الذهب على Binance = PAXG / XAUT. GC=F و XAUUSD=X من Yahoo (متأخر) كخيار تاني */
+    const GOLD = [['PAXGUSDT', 'ذهب PAXG · Binance', { k: 'c', s: 'PAXGUSDT' }], ['XAUTUSDT', 'ذهب XAUT · Binance', { k: 'c', s: 'XAUTUSDT' }], ['GC=F', 'ذهب COMEX · Yahoo (متأخر)', { k: 's', s: 'GC=F' }], ['XAUUSD=X', 'ذهب فوري · Yahoo (متأخر)', { k: 's', s: 'XAUUSD=X' }]];
+    /* v133: أسهم وصناديق مرمّزة — Binance بيستخدم لاحقة B (AAPLB, TSLAB, SPYB)،
+       Bybit لاحقة X (AAPLX)، Gate لاحقة X أو ON (AAPLON). الذهب على Binance = PAXG / XAUT */
+    const TICK = new Set(['AAPL', 'TSLA', 'NVDA', 'AMZN', 'GOOGL', 'META', 'MSFT', 'NFLX', 'AMD', 'AVGO', 'INTC', 'ORCL', 'CRM', 'ADBE', 'PYPL', 'BABA', 'SHOP', 'SNOW', 'UBER', 'ABNB', 'PLTR', 'COIN', 'MSTR', 'HOOD', 'CRCL', 'SOFI', 'RIVN', 'LCID', 'GME', 'AMC', 'MRNA', 'PFE', 'JPM', 'BAC', 'KO', 'WMT', 'XOM', 'CVX', 'DIS', 'SPY', 'QQQ', 'DIA', 'IWM', 'VOO', 'GLD', 'SLV', 'TLT', 'SMH', 'ARKK', 'IBIT', 'FBTC', 'ETHA']);
+    const NAME = { AAPL: 'Apple', TSLA: 'Tesla', NVDA: 'Nvidia', AMZN: 'Amazon', GOOGL: 'Alphabet', META: 'Meta', MSFT: 'Microsoft', NFLX: 'Netflix', AMD: 'AMD', AVGO: 'Broadcom', INTC: 'Intel', ORCL: 'Oracle', CRM: 'Salesforce', ADBE: 'Adobe', PYPL: 'PayPal', BABA: 'Alibaba', PLTR: 'Palantir', COIN: 'Coinbase', MSTR: 'MicroStrategy', HOOD: 'Robinhood', CRCL: 'Circle', SPY: 'S&P 500 ETF', QQQ: 'Nasdaq 100 ETF', DIA: 'Dow ETF', IWM: 'Russell 2000 ETF', GLD: 'Gold ETF', SLV: 'Silver ETF', TLT: 'Treasury 20y ETF', SMH: 'Semis ETF', IBIT: 'Bitcoin ETF' };
+    const tokInfo = (b) => { for (const sfx of ['ON', 'X', 'B']) { if (b.length > sfx.length + 1 && b.endsWith(sfx) && TICK.has(b.slice(0, -sfx.length))) return b.slice(0, -sfx.length); } return null; };
+    /* v140: طبقة تحويل الأسماء — XAUUSD / «ذهب» / US100 / EURUSD تتحوّل لرمز يشتغل فعلًا */
     const draw = () => {
-      const t = q.value.trim().toUpperCase(); const L = $('#ql'); L.innerHTML = '';
-      const cr = u.filter((s) => !t || s.includes(t)).slice(0, 60), st = STOCKS.filter(([s, n]) => !t || s.includes(t) || n.toUpperCase().includes(t));
-      const row = (a, b, sym) => { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = `<span><b>${a}</b> <small>${b}</small></span>`; r.onclick = () => pick(sym); L.appendChild(r); };
-      st.forEach(([s, n]) => row(s, 'سهم · ' + n, { k: 's', s }));
-      cr.forEach((s) => row(s, 'كريبتو · Binance', { k: 'c', s }));
-      if (t && /^[A-Z0-9.\-^=]{1,20}$/.test(t) && !u.includes(t) && !STOCKS.find(([s]) => s === t)) row(t, 'افتح كسهم من Yahoo', { k: 's', s: t });
-      if (!L.children.length) L.innerHTML = '<div class="muted">مفيش نتائج</div>'; else if (cr.length === 60) L.insertAdjacentHTML('beforeend', `<div class="muted">كل عملات Binance (${u.length} زوج): اكتب أكتر للتصفية</div>`);
+      const raw = q.value.trim(), t = raw.toUpperCase(), L = box(); L.innerHTML = '';
+      const seen = new Set(); const rows = [];
+      const add = (a, b, sym, tag, pri) => { const k = symKey(sym); if (seen.has(k)) return; seen.add(k); rows.push({ a, b, sym, tag, pri: pri || 0 }); };
+      const AL = aliasRows(raw);
+      AL.forEach((x) => add(x.disp, x.label, x.sym, x.tag, 1));
+      if (!t || /ذهب|دهب|GOLD|XAU/.test(t)) GOLD.forEach(([a, b, sym]) => add(a, b, sym));
+      const cr = uni.filter((e) => { if (!t) return true; if (e[0].includes(t) || e[2].includes(t)) return true; const ti = tokInfo(e[0]); return !!ti && ((NAME[ti] || '') + ' ' + ti).toUpperCase().includes(t); }).slice(0, 50);
+      cr.forEach((e) => { const ti = tokInfo(e[0]); add(symDisp({ k: 'c', s: e[2], x: e[1] }), (ti ? 'سهم/صندوق مرمّز · ' + (NAME[ti] || ti) + ' · ' : 'كريبتو · ') + VEN[e[1]], { k: 'c', s: e[2], x: e[1] }); });
+      STOCKS.filter(([s, n]) => !t || s.includes(t) || n.toUpperCase().includes(t)).forEach(([s, n]) => add(s, (s.endsWith('.CA') || s === 'GC=F' || s === 'XAUUSD=X' || s[0] === '^' ? 'سوق · ' : 'سهم/ETF · ') + n, { k: 's', s }));
+      if (ysFor === raw) ys.slice(0, 8).forEach((x) => add(x.symbol, (x.type === 'ETF' ? 'ETF · ' : x.type === 'INDEX' ? 'مؤشر · ' : x.type === 'FUTURE' ? 'عقود · ' : 'سهم · ') + (x.name || ''), { k: 's', s: x.symbol }, x.exch || ''));
+      if (t && /^[A-Z0-9.\-^=]{1,20}$/.test(t) && !AL.some((x) => symNorm(x.disp) === symNorm(t) || symNorm(x.disp).replace(/[\/\-_.]/g, '') === symNorm(t)) && !uni.find((e) => e[2] === t) && !STOCKS.find(([s]) => s === t) && !ys.find((x) => x.symbol === t)) add(t, 'افتح من Yahoo', { k: 's', s: t });
+      /* v140: الاسم اللي المستخدم كتبه بالحرف (GC=F / AAPL / BTCUSDT) يظهر الأول */
+      const tt = symNorm(t);
+      const rk = (r) => (symNorm(r.a) === tt ? (r.pri ? 0 : 1) : 2);
+      rows.sort((x, y) => rk(x) - rk(y));
+      rows.forEach((r) => row(r.a, r.b, r.sym, r.tag));
+      if (!L.children.length) L.innerHTML = '<div class="muted">الرمز غير معروف — جرّب XAUUSD أو US100 أو اكتب اسم المعدن بالعربي (ذهب، فضة، نفط)</div>';
+
+      else if (cr.length === 50) L.insertAdjacentHTML('beforeend', `<div class="muted">${uni.length} عملة من 4 منصات · اكتب أكتر للتصفية</div>`);
     };
-    q.oninput = draw; draw();
+    q.oninput = () => {
+      draw();
+      clearTimeout(db); const t = q.value.trim();
+      if (t.length < 2 || /[^\x00-\x7F]/.test(t)) { ys = []; ysFor = ''; return; }
+      db = setTimeout(async () => { if (t === ysQ) return; ysQ = t; const r = await yahooSearch(t); if (ysQ === t) { ys = r; ysFor = t; draw(); } }, 320);
+    };
+    draw();
+    /* v133: نتائج Binance تظهر فورًا (طلب واحد)، وبعدها تتوسّع للمنصات التانية */
+    try { const fast = await loadUniverse(); if (fast && fast.length) { uni = fast.map((s) => [s.replace(/(USDT|USDC|FDUSD|TUSD)$/, ''), 'binance', s]); draw(); } } catch (e) {}
+    const all = await loadUniverseAll();
+    if (all && all.length) { uni = all; draw(); }
   });
 }
 function openInd() {
@@ -1026,8 +1358,10 @@ $('#btnSMC').onclick = () => { S.smc.on = !S.smc.on; saveSmc(); S.panes.forEach(
 $('#btnReplay').onclick = () => S.act && S.act.startReplay();
 $('#rpPlay').onclick = () => S.act && S.act.playReplay();
 $('#rpStep').onclick = () => S.act && S.act.stepReplay();
+$('#rpBack').onclick = () => S.act && S.act.stepBack();
+$('#rpLock').onclick = () => S.act && S.act.toggleLock();
 $('#rpExit').onclick = () => S.act && S.act.exitReplay();
-$('#rpSpeed').onchange = () => { const p = S.act; if (p && p.rp && p.rp.playing) { p.pauseReplay(); p.playReplay(); } };
+$$('#rpSpd button').forEach((b) => b.onclick = () => S.act && S.act.setRpSpd(+b.dataset.s));
 $('#btnPanel').onclick = () => $('#side').classList.toggle('hide');
 $$('#layouts .tb').forEach((b) => b.onclick = () => setLayout(+b.dataset.l));
 window.addEventListener('keydown', (e) => {

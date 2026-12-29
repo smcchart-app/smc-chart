@@ -7,7 +7,7 @@
   var timer = null;
 
   function keyOf(sym) { return sym ? sym.k + ':' + sym.s : ''; }
-  function sourceOf(sym) { return sym && sym.k === 'c' ? 'Binance' : 'Yahoo Finance'; }
+  function sourceOf(sym) { if (!sym) return ''; if (sym.k !== 'c') return 'Yahoo Finance'; try { var x = (typeof venueOf === 'function') ? venueOf(sym) : 'binance'; return (typeof VEN !== 'undefined' && VEN[x]) ? VEN[x] : 'Binance'; } catch (e) { return 'Binance'; } }
   function isOnline() { return (typeof navigator === 'undefined') ? true : navigator.onLine !== false; }
 
   function ageLabel(ts, now) {
