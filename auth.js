@@ -242,21 +242,19 @@
     saveVersions();
     lastSync = new Date();
     setSyncState('متزامن ✓');
-    if (changed) {
-      /* ارفع بس السجلات المحلية اللي السيرفر ما يعرفهاش (مالهاش version) */
-      const fresh = [];
-      for (const b of BUCKETS) collectRecords(b).forEach((r) => { if (!versions[recKey(r)]) fresh.push(Object.assign({ version: 0 }, r)); });
-      if (fresh.length) {
-        const up = await api('/sync', { method: 'PUT', body: { records: fresh } });
-        if (up.ok) {
-          (up.j.results || []).forEach((res) => {
-            if (!res.ok) return;
-            const key = res.bucket + '|' + (res.bucket === 'drawings' ? res.sym + '|' + res.id : res.bucket === 'watchlist' ? res.sym : res.bucket === 'alerts' ? res.id : res.key);
-            if (key) versions[key] = res.version;
-          });
-          saveVersions();
-        }
-      }
+    /* v143: ارفع السجلات المحلية اللي السيرفر ما يعرفهاش — في كل الأحوال، حتى لو السيرفر فاضي.
+       قبل كده كانت بتشتغل بس لو السيرفر رجّع حاجة، فالرسومات اللي بتتعمل قبل الدخول كانت تفضل محلية للأبد. */
+    const fresh = [];
+    for (const b of BUCKETS) collectRecords(b).forEach((r) => { if (!versions[recKey(r)]) fresh.push(Object.assign({ version: 0 }, r)); });
+    for (let i = 0; i < fresh.length; i += 200) {
+      const up = await api('/sync', { method: 'PUT', body: { records: fresh.slice(i, i + 200) } });
+      if (!up.ok) break;
+      (up.j.results || []).forEach((res) => {
+        if (!res.ok) return;
+        const key = res.bucket + '|' + (res.bucket === 'drawings' ? res.sym + '|' + res.id : res.bucket === 'watchlist' ? res.sym : res.bucket === 'alerts' ? res.id : res.key);
+        if (key) versions[key] = res.version;
+      });
+      saveVersions();
     }
     if (reloadAfter) setTimeout(() => location.reload(), 250);
     return true;
@@ -538,6 +536,9 @@
     loadVersions();
     paintChrome();
     toast2(tab === 'register' ? 'الحساب اتعمل ✓' : 'أهلاً بيك 👋');
+    /* v143: أي رسومات/تنبيهات/مفضلة اتعملت قبل الدخول تترفع فورًا، وبعدها نسحب */
+    for (const k of BUCKETS) dirty[k] = 1;
+    try { await push(); } catch (e) {}
     await pull(true);
     if (tab === 'register') {
       setTimeout(() => {
