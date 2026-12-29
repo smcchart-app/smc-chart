@@ -1,0 +1,6 @@
+# robots.txt for the SMC Chart marketing site (/site/)
+User-agent: *
+Allow: /site/
+Disallow: /site/404.html
+
+Sitemap: https://smc-chart-6oa.pages.dev/site/sitemap.xml

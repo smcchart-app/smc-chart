@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>المؤشرات — 64 مؤشر في تطبيق SMC Chart | شارت عربي</title>
 <meta name="description" content="قائمة كاملة بـ 64 مؤشر داخل تطبيق SMC Chart بوصف سطرين لكل مؤشر: متوسطات، زخم، تقلب، حجم وسيولة، وهيكل سوق — مقسّمة بتبويبات.">
-<link rel="canonical" href="https://smc-chart-6oa.pages.dev/site/indicators.html">
+<link rel="canonical" href="https://smc-chart-6oa.pages.dev/site/indicators">
 <meta name="theme-color" content="#0b0e14">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SMC Chart">
 <meta property="og:title" content="المؤشرات — 64 مؤشر في تطبيق SMC Chart | شارت عربي">
 <meta property="og:description" content="قائمة كاملة بـ 64 مؤشر داخل تطبيق SMC Chart بوصف سطرين لكل مؤشر: متوسطات، زخم، تقلب، حجم وسيولة، وهيكل سوق — مقسّمة بتبويبات.">
-<meta property="og:url" content="https://smc-chart-6oa.pages.dev/site/indicators.html">
+<meta property="og:url" content="https://smc-chart-6oa.pages.dev/site/indicators">
 <meta property="og:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -22,27 +22,28 @@
 <meta name="twitter:image" content="https://smc-chart-6oa.pages.dev/site/og.png">
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="stylesheet" href="site.css">
+
+<!-- iOS: Add to Home Screen (v119) -->
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SMC Chart">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="preload" href="fonts/IBMPlexSansArabic-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"الرئيسية","item":"https://smc-chart-6oa.pages.dev/site/"},{"@type":"ListItem","position":2,"name":"المؤشرات","item":"https://smc-chart-6oa.pages.dev/site/indicators.html"}]}</script>
 </head>
 <body>
 <header class="nav">
   <a class="brand" href="index.html"><img class="logo" src="logo.svg" alt="" width="28" height="28">SMCChart</a>
   <button class="navtog" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="navlinks"><span></span><span></span><span></span></button>
-  <nav class="navlinks" id="navlinks">
+  <button class="navclose" type="button" aria-label="إغلاق القائمة">✕</button>
+  <nav class="navlinks" id="navlinks" aria-hidden="true">
     <a href="index.html">الرئيسية</a><a href="features.html">الأدوات</a><a href="indicators.html" class=cur>المؤشرات</a><a href="learn/index.html">تعلّم</a><a href="download.html">التحميل</a><a href="faq.html">الأسئلة</a><a href="about.html">مين إحنا</a><a href="privacy.html">الخصوصية</a>
   </nav>
   <a class="btn btn-primary btn-sm navdl" href="download.html">تحميل APK</a>
 </header>
-<script>
-(function(){
-  var t=document.querySelector('.navtog'), h=document.querySelector('.nav'), n=document.getElementById('navlinks');
-  if(!t||!n) return;
-  t.addEventListener('click',function(){
-    var open=h.classList.toggle('open');
-    t.setAttribute('aria-expanded',open?'true':'false');
-  });
-  n.addEventListener('click',function(e){ if(e.target.tagName==='A'){h.classList.remove('open');t.setAttribute('aria-expanded','false');} });
-})();
-</script>
+<button class="nav-scrim" type="button" tabindex="-1" aria-label="إغلاق القائمة"></button>
 <main>
 <section class="phead">
   <h1>المؤشرات — 64 مؤشر جوه التطبيق</h1>
@@ -91,10 +92,10 @@ document.querySelectorAll('.tab').forEach(function(b){b.addEventListener('click'
   <h2>ابدأ دلوقتي — مجانًا</h2>
   <p>حمّل التطبيق، افتح الشارت، وابدأ تدرس حركة السوق بمناطق SMC ومكتبة 64 مؤشر. مفيش تسجيل ومفيش اشتراك.</p>
   <div class="btnrow">
-    <a class="btn btn-primary" href="https://github.com/smcchart-app/smc-chart/releases/download/app-v3.4/smc-chart-3.4.apk">تحميل التطبيق (APK 3.4)</a>
+    <a class="btn btn-primary" href="https://github.com/smcchart-app/smc-chart/releases/download/app-v3.6.1/smc-chart-3.6.1.apk">تحميل التطبيق (APK 3.6.1)</a>
     <a class="btn btn-ghost" href="https://smc-chart-6oa.pages.dev/">افتح الشارت في المتصفح</a>
   </div>
-  <p class="tiny">أندرويد 7.0 وأحدث · حوالي 345 كيلوبايت · مفيش تسجيل ولا اشتراك</p>
+  <p class="tiny">أندرويد 7.0 وأحدث · حوالي 380 كيلوبايت · مفيش تسجيل ولا اشتراك</p>
 </section>
 <p class="disc">التطبيق أداة دراسة وتحليل فني فقط. مش نصيحة استثمارية ومش توصية شراء أو بيع، ومفيش أي وعد بنسبة نجاح أو ربح. البيانات من مصادر عامة: الكريبتو من Binance بأسعار لحظية تقريبًا، وأسهم/مؤشرات/ذهب من Yahoo بشكل غير رسمي، وأسعار الأسهم عند Yahoo متأخرة (١٥ دقيقة في الغالب للمستخدم المجاني، وبيختلف حسب السوق والمصدر) — التطبيق مش بيضيف تأخير من عنده، والتأخير اللي بتشوفه هو تأخير المصدر نفسه. قرار التداول ومسؤوليته على المستخدم وحده.</p><script>
 (function(){
@@ -147,20 +148,24 @@ document.querySelectorAll('.tab').forEach(function(b){b.addEventListener('click'
       <a href="about.html">مين إحنا</a>
       <a href="privacy.html">سياسة الخصوصية</a>
       <a href="licenses.html">التراخيص</a>
+      <a href="whats-new.html">الجديد</a>
+      <a href="compare.html">مقارنة مع TradingView</a>
+      <a href="support.html">الدعم</a>
       <a href="download.html#android">التحميل والأذونات</a>
     </div>
     <div>
       <h4>روابط</h4>
       <a href="https://smc-chart-6oa.pages.dev/">افتح الشارت</a>
-      <a href="https://github.com/smcchart-app/smc-chart/releases/download/app-v3.4/smc-chart-3.4.apk">تحميل APK 3.4</a>
-      <a href="https://github.com/smcchart-app/smc-chart">GitHub</a>
+      <a href="https://github.com/smcchart-app/smc-chart/releases/download/app-v3.6.1/smc-chart-3.6.1.apk">تحميل APK 3.6.1</a>
     </div>
   </div>
   <div class="fbot">
-    <span>© 2026 SMC Chart · الموقع v117 · التطبيق 3.4</span>
+    <span>© 2026 SMC Chart · الموقع v130 · التطبيق 3.6.1</span>
     <span class="warn">الحسابات والمزامنة على الموقع الأساسي smc-chart-6oa.pages.dev</span>
     <span class="warn">أداة دراسة وتحليل فقط، مش نصيحة استثمارية. مفيش ضمان لأي نتيجة، وقرار التداول مسؤوليتك.</span>
   </div>
 </footer>
+<script src="ios.js" defer></script>
+<script src="site.js" defer></script>
 </body>
 </html>

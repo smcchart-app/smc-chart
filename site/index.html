@@ -23,27 +23,28 @@
 <link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="stylesheet" href="site.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"MobileApplication","name":"SMC Chart","operatingSystem":"Android 7.0 وأحدث","applicationCategory":"FinanceApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"fileSize":"336836","softwareVersion":"2.5","inLanguage":"ar","description":"شارت عربي للتحليل الفني مع مناطق SMC ومكتبة 64 مؤشر","url":"https://smc-chart-6oa.pages.dev/site/"}</script>
+
+<!-- iOS: Add to Home Screen (v119) -->
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SMC Chart">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="preload" href="fonts/IBMPlexSansArabic-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"الرئيسية","item":"https://smc-chart-6oa.pages.dev/site/"},{"@type":"ListItem","position":2,"name":"الرئيسية","item":"https://smc-chart-6oa.pages.dev/site/"}]}</script>
 </head>
 <body>
 <header class="nav">
   <a class="brand" href="index.html"><img class="logo" src="logo.svg" alt="" width="28" height="28">SMCChart</a>
   <button class="navtog" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="navlinks"><span></span><span></span><span></span></button>
-  <nav class="navlinks" id="navlinks">
+  <button class="navclose" type="button" aria-label="إغلاق القائمة">✕</button>
+  <nav class="navlinks" id="navlinks" aria-hidden="true">
     <a href="index.html" class=cur>الرئيسية</a><a href="features.html">الأدوات</a><a href="indicators.html">المؤشرات</a><a href="learn/index.html">تعلّم</a><a href="download.html">التحميل</a><a href="faq.html">الأسئلة</a><a href="about.html">مين إحنا</a><a href="privacy.html">الخصوصية</a>
   </nav>
   <a class="btn btn-primary btn-sm navdl" href="download.html">تحميل APK</a>
 </header>
-<script>
-(function(){
-  var t=document.querySelector('.navtog'), h=document.querySelector('.nav'), n=document.getElementById('navlinks');
-  if(!t||!n) return;
-  t.addEventListener('click',function(){
-    var open=h.classList.toggle('open');
-    t.setAttribute('aria-expanded',open?'true':'false');
-  });
-  n.addEventListener('click',function(e){ if(e.target.tagName==='A'){h.classList.remove('open');t.setAttribute('aria-expanded','false');} });
-})();
-</script>
+<button class="nav-scrim" type="button" tabindex="-1" aria-label="إغلاق القائمة"></button>
 <main>
 <section class="hero">
   <div class="hero-copy">
@@ -51,37 +52,24 @@
     <h1>مناطق SMC بتترسم لوحدها على شارتك، بالعربي</h1>
     <p class="sub">رسم احترافي، مكتبة 64 مؤشر، ومناطق SMC بتترسم لوحدها على الشارت — بواجهة عربية داكنة وسريعة على الموبايل.</p>
     <div class="btnrow">
-      <a class="btn btn-primary" href="https://github.com/smcchart-app/smc-chart/releases/download/app-v3.4/smc-chart-3.4.apk">تحميل التطبيق (APK 3.4)</a>
+      <a class="btn btn-primary" href="https://github.com/smcchart-app/smc-chart/releases/download/app-v3.6.1/smc-chart-3.6.1.apk">تحميل التطبيق (APK 3.6.1)</a>
       <a class="btn btn-ghost btn-eq" href="https://smc-chart-6oa.pages.dev/">جرّب في المتصفح</a>
     </div>
-    <p class="tiny">أندرويد 7.0 وأحدث · حوالي 345 كيلوبايت · مفيش تسجيل ولا اشتراك</p>
+    <p class="tiny">أندرويد 7.0 وأحدث · حوالي 380 كيلوبايت · مفيش تسجيل ولا اشتراك</p>
   </div>
-  <div class="hero-shot"><img src="shots/shot-chart.png" alt="واجهة شارت SMC Chart بمناطق SMC مرسومة" width="1180" height="700" fetchpriority="high"></div>
+  <div class="hero-shot"><picture><source srcset="shots/webp/shot-chart.webp" type="image/webp"><img width="390" height="844" src="shots/shot-chart.png" alt="واجهة شارت SMC Chart بمناطق SMC مرسومة" fetchpriority="high"></picture></div>
 </section>
 <div class="strip">
   <span>مجاني بالكامل</span><span>واجهة عربية RTL</span><span>أندرويد 7.0+</span><span>الشارت بدون تسجيل</span><span>بدون تتبّع</span>
 </div>
-<section class="trust">
-  <h3>بطاقة الإثبات التقني — الملف اللي هتثبّته</h3>
-  <ul class="trust-list">
-    <li><span>اسم الملف وحجمه</span><code>smc-chart-3.4.apk — 353,724 بايت</code></li>
-    <li><span>بصمة SHA-256 للملف</span><code>a7bcbc203736ccd5ee4b2986c3aedbd377461e372f5339b94735b9fb91800426</code></li>
-    <li><span>بصمة SHA-256 لشهادة توقيع الـAPK</span><code>D0:58:20:5B:73:53:2C:4F:0F:AB:C1:74:75:9E:F5:48:7D:F9:73:DB:6C:4B:50:22:82:80:41:22:8A:87:FF:CC</code></li>
-    <li><span>اسم الحزمة (package name)</span><code>com.smcchart.app</code></li>
-    <li><span>الصلاحيات المطلوبة</span><code>android.permission.INTERNET<br>android.permission.WRITE_EXTERNAL_STORAGE<br>android.permission.POST_NOTIFICATIONS<br>android.permission.VIBRATE</code></li>
-    <li><span>الكود المصدري والملف</span><a href="https://github.com/smcchart-app/smc-chart">github.com/smcchart-app/smc-chart</a></li>
-    
-  </ul>
-  <h3 style="margin-top:22px">الصلاحيات — ليه كل واحدة</h3>
-  <ul class="ticks">
-    <li><b>INTERNET</b>: لجلب أسعار الرمز من المصادر العامة (Binance للكريبتو، Yahoo للأسهم) وإرسال سؤال الشات الذكي. من غيرها الشارت مش هيجيب بيانات.</li>
-    <li><b>WRITE_EXTERNAL_STORAGE</b>: لحفظ إعداداتك وشغلك (المفضلة، المراكز، الأدوات المثبتة، التصدير) على الجهاز نفسه. التطبيق مش بيقرأ ملفاتك ولا بيرفع حاجة من الجهاز.</li>
-    <li><b>POST_NOTIFICATIONS</b>: لإظهار تنبيهات الشارت على أندرويد 13 وأحدث. الإذن بيتطلب منك جوه التطبيق، ولو رفضته التنبيهات جوه الشارت بتفضل شغالة من غير إشعارات النظام.</li>
-    <li><b>VIBRATE</b>: اهتزاز بسيط مع الإشعار، وبتقدر تقفله من إعدادات التطبيق.</li>
-    <li>مفيش إذن كاميرا ولا ميكروفون ولا جهات اتصال ولا موقع، ومفيش أي صلاحية تتبّع إعلاني. القايمة اللي فوق هي كاملة — دي كل الصلاحيات اللي في ملف الـAPK.</li>
-  </ul>
-  <h3 style="margin-top:22px">تحذير Play Protect</h3>
-  <p class="tiny" style="margin-top:6px">جوجل بتحذّر من أي APK مش نازل من متجر Play، وده بيظهر مع التطبيقات الموقّعة بشهادة شخصية زي SMC Chart. سيب Play Protect شغال. لو حجب التثبيت، وقّف وكلّمني — البصمة (SHA-256) موجودة للتأكد إن الملف مطابق للنسخة الرسمية.</p>
+<section class="sec" id="install">
+  <h2>التثبيت في أقل من دقيقة</h2>
+  <ol class="steps tight">
+    <li>اضغط «تحميل التطبيق» وهينزل الملف على موبايلك.</li>
+    <li>لو أندرويد سألك السماح بالتثبيت من مصدر غير معروف، اختار «السماح» للمتصفح أو مدير الملفات.</li>
+    <li>افتح الملف واضغط «تثبيت» — وبعدها افتح التطبيق وابدأ.</li>
+  </ol>
+  <p class="tiny" style="margin-top:12px">لو جوجل حذّرك إن الملف مش من متجر Play، اضغط «مزيد من التفاصيل» ← «تثبيت على أي حال». التحديثات بتركب فوق النسخة القديمة وبياناتك بتفضل زي ما هي.</p>
 </section>
 
 <section class="sec" id="motion">
@@ -89,7 +77,7 @@
   <p class="lead">حركة توضيحية مش بيانات سوق: كسر هيكل (BOS)، بعدين Order Block وفجوة FVG، وبعدها رجوع السعر للمنطقة. الشموع مرسومة للتوضيح بس.</p>
   <div class="hero-shot">
   <canvas id="smcviz" width="720" height="470" aria-label="حركة توضيحية: مناطق SMC بتترسم على شارت" role="img"></canvas>
-  <noscript><img src="shots/shot-chart.png" alt="شارت SMC Chart" width="760" height="470"></noscript>
+  <noscript><picture><source srcset="shots/webp/shot-chart.webp" type="image/webp"><img width="390" height="844" src="shots/shot-chart.png" alt="شارت SMC Chart"></picture></noscript>
 </div>
 <script>
 (function(){
@@ -185,14 +173,14 @@
 <section class="sec">
   <h2>شارت واحد: رسم، مؤشرات، مناطق SMC، وماسح رموز</h2>
   <p class="lead">أدوات الرسم والتحليل ومكتبة المؤشرات ومناطق SMC والماسح — كلها جوه التطبيق، من غير ما تنقل شغلك بين برامج.</p>
-  <div class="bigshot"><img class="shot" src="shots/shot-chart.png" alt="واجهة الشارت الكاملة: شموع، مؤشرات، مناطق SMC، وقائمة أدوات" width="1180" height="700" loading="lazy" decoding="async"></div>
+  <div class="bigshot"><picture><source srcset="shots/webp/shot-chart.webp" type="image/webp"><img width="390" height="844" class="shot" src="shots/shot-chart.png" alt="واجهة الشارت الكاملة: شموع، مؤشرات، مناطق SMC، وقائمة أدوات" loading="lazy" decoding="async"></picture></div>
 </section>
 
 <section class="sec">
   <h2>ليه SMC Chart؟</h2>
   <div class="three">
     <article><h3>عربي من الأول</h3><p>الواجهة والقوائم والشروحات عربي RTL، وأسماء المؤشرات والمصطلحات الفنية بالإنجليزي زي ما بتشوفها في أي منصة عالمية. مفيش ترجمة مكسّرة ولا قوائم إنجليزي.</p></article>
-    <article><h3>خفيف وسريع</h3><p>حجم التطبيق حوالي 345 كيلوبايت فقط، وبيشتغل على أندرويد 7.0 وأحدث. مفيش حسابات ولا سيرفرات بتقف في النص، والشارت بيفتح على طول.</p></article>
+    <article><h3>خفيف وسريع</h3><p>حجم التطبيق حوالي 380 كيلوبايت فقط، وبيشتغل على أندرويد 7.0 وأحدث. مفيش حسابات ولا سيرفرات بتقف في النص، والشارت بيفتح على طول.</p></article>
     <article><h3>مناطق SMC جاهزة</h3><p>BOS/CHoCH وOrder Blocks وFVG والسيولة وPremium/Discount بتترسم على الشارت بضغطة، بدل ما تحسبها بعينك شمعة شمعة.</p></article>
   </div>
 </section>
@@ -224,7 +212,7 @@
         <li>بيشتغل على البيانات العامة، مفيش حساب مطلوب.</li>
       </ul>
     </div>
-    <div><img class="shot" src="shots/shot-library.png" alt="مكتبة المؤشرات والماسح داخل التطبيق" width="760" height="470" loading="lazy" decoding="async"></div>
+    <div><picture><source srcset="shots/webp/shot-library.webp" type="image/webp"><img width="390" height="844" class="shot" src="shots/shot-library.png" alt="مكتبة المؤشرات والماسح داخل التطبيق" loading="lazy" decoding="async"></picture></div>
   </div>
 </section>
 
@@ -243,7 +231,7 @@
 <section class="sec" id="ai">
   <h2>الشات الذكي</h2>
   <div class="split rev">
-    <div><img class="shot" src="shots/shot-draw.png" alt="أدوات الرسم على الشارت داخل التطبيق" width="760" height="470" loading="lazy" decoding="async"></div>
+    <div><picture><source srcset="shots/webp/shot-draw.webp" type="image/webp"><img width="390" height="844" class="shot" src="shots/shot-draw.png" alt="أدوات الرسم على الشارت داخل التطبيق" loading="lazy" decoding="async"></picture></div>
     <div>
       <p>الشات جوه التطبيق بيقرأ اللي انت شايفه على الشارت (الرمز، الفريم، المؤشرات المفتوحة، مناطق SMC) وبيرد بقراءة منظمة: إيه اللي واضح، وإيه اللي محتاج تأكيد، وإيه اللي ناقص.</p>
       <ul class="ticks">
@@ -258,7 +246,7 @@
 <section class="sec" id="platforms">
   <h2>المنصات</h2>
   <div class="three">
-    <article><h3>أندرويد</h3><p>النسخة الأساسية: APK مباشر، حوالي 345 كيلوبايت، أندرويد 7.0 وأحدث. مفيش متجر ومفيش حساب.</p><a class="btn btn-ghost btn-sm" href="download.html">تفاصيل التحميل</a></article>
+    <article><h3>أندرويد</h3><p>النسخة الأساسية: APK مباشر، حوالي 380 كيلوبايت، أندرويد 7.0 وأحدث. مفيش متجر ومفيش حساب.</p><a class="btn btn-ghost btn-sm" href="download.html">تفاصيل التحميل</a></article>
     <article><h3>الويب</h3><p>نفس الشارت بيشتغل في متصفح الموبايل أو الكمبيوتر من غير تثبيت أي حاجة.</p><a class="btn btn-ghost btn-sm" href="https://smc-chart-6oa.pages.dev/">افتح الشارت</a></article>
     <article><h3>ويندوز</h3><p>بتفتح نسخة الويب من المتصفح على سطح المكتب. راجع صفحة التحميل للتفاصيل.</p><a class="btn btn-ghost btn-sm" href="download.html#windows">اقرأ التفاصيل</a></article>
   </div>
@@ -281,27 +269,27 @@
     <article>
       <h3>BOS / CHoCH</h3>
       <p>BOS يعني السعر كسر آخر قمة أو قاع في اتجاهه، فالاتجاه مستمر. CHoCH يعني السعر كسر القمة/القاع اللي كان بيحمي الاتجاه، فغالبًا الاتجاه بيتغيّر. التطبيق بيعلّمهم على الشارت بأسماء واضحة.</p>
-      <img src="shots/shot-bos.png" alt="مثال BOS و CHoCH على شارت BTCUSDT من تطبيق SMC Chart" width="760" height="470" loading="lazy">
+      <picture><source srcset="shots/webp/shot-bos.webp" type="image/webp"><img width="570" height="280" src="shots/shot-bos.png" alt="مثال BOS و CHoCH على شارت BTCUSDT من تطبيق SMC Chart" loading="lazy"></picture>
     </article>
     <article>
       <h3>Order Blocks</h3>
       <p>شمعة (أو مجموعة شموع) خرجت منها حركة قوية وسابت منطقة لسه السعر بيرجع لها. بتتستخدم كمنطقة اهتمام: السعر بيرتد منها أو يكسرها.</p>
-      <img src="shots/shot-ob.png" alt="مثال Order Block على الشارت" width="760" height="470" loading="lazy">
+      <picture><source srcset="shots/webp/shot-ob.webp" type="image/webp"><img width="570" height="280" src="shots/shot-ob.png" alt="مثال Order Block على الشارت" loading="lazy"></picture>
     </article>
     <article>
       <h3>FVG (فجوة القيمة العادلة)</h3>
       <p>فراغ سعري بيسيبه السعر لما يتحرك بقوة في شمعة أو اتنين، لأن الشراء والبيع ما اتقابلوش في النطاق ده. السعر بيرجع يغطيه بعدين في حالات كتير.</p>
-      <img src="shots/shot-fvg.png" alt="مثال FVG على الشارت" width="760" height="470" loading="lazy">
+      <picture><source srcset="shots/webp/shot-fvg.webp" type="image/webp"><img width="570" height="280" src="shots/shot-fvg.png" alt="مثال FVG على الشارت" loading="lazy"></picture>
     </article>
     <article>
       <h3>السيولة (Liquidity)</h3>
       <p>مناطق فيها أوامر وقف خسارة متكدّسة فوق قمم أو تحت قيعان. السعر كثيرًا ما يمر عليها بسرعة قبل ما يكمل في اتجاهه.</p>
-      <img src="shots/shot-liq.png" alt="مثال مناطق السيولة على الشارت" width="760" height="470" loading="lazy">
+      <picture><source srcset="shots/webp/shot-liq.webp" type="image/webp"><img width="570" height="280" src="shots/shot-liq.png" alt="مثال مناطق السيولة على الشارت" loading="lazy"></picture>
     </article>
     <article>
       <h3>Premium / Discount</h3>
       <p>تقسيم المدى السعري: فوق النص (Premium) بيعتبر غالي، وتحته (Discount) بيعتبر رخيص. الفكرة إنك تشتري من الرخيص وتبيع من الغالي، مش العكس.</p>
-      <img src="shots/shot-pd.png" alt="مثال Premium و Discount على الشارت" width="760" height="470" loading="lazy">
+      <picture><source srcset="shots/webp/shot-pd.webp" type="image/webp"><img width="570" height="500" src="shots/shot-pd.png" alt="مثال Premium و Discount على الشارت" loading="lazy"></picture>
     </article>
   </div>
 </section>
@@ -320,10 +308,10 @@
   <h2>ابدأ دلوقتي — مجانًا</h2>
   <p>حمّل التطبيق، افتح الشارت، وابدأ تدرس حركة السوق بمناطق SMC ومكتبة 64 مؤشر. مفيش تسجيل ومفيش اشتراك.</p>
   <div class="btnrow">
-    <a class="btn btn-primary" href="https://github.com/smcchart-app/smc-chart/releases/download/app-v3.4/smc-chart-3.4.apk">تحميل التطبيق (APK 3.4)</a>
+    <a class="btn btn-primary" href="https://github.com/smcchart-app/smc-chart/releases/download/app-v3.6.1/smc-chart-3.6.1.apk">تحميل التطبيق (APK 3.6.1)</a>
     <a class="btn btn-ghost" href="https://smc-chart-6oa.pages.dev/">افتح الشارت في المتصفح</a>
   </div>
-  <p class="tiny">أندرويد 7.0 وأحدث · حوالي 345 كيلوبايت · مفيش تسجيل ولا اشتراك</p>
+  <p class="tiny">أندرويد 7.0 وأحدث · حوالي 380 كيلوبايت · مفيش تسجيل ولا اشتراك</p>
 </section>
 <p class="disc">التطبيق أداة دراسة وتحليل فني فقط. مش نصيحة استثمارية ومش توصية شراء أو بيع، ومفيش أي وعد بنسبة نجاح أو ربح. البيانات من مصادر عامة: الكريبتو من Binance بأسعار لحظية تقريبًا، وأسهم/مؤشرات/ذهب من Yahoo بشكل غير رسمي، وأسعار الأسهم عند Yahoo متأخرة (١٥ دقيقة في الغالب للمستخدم المجاني، وبيختلف حسب السوق والمصدر) — التطبيق مش بيضيف تأخير من عنده، والتأخير اللي بتشوفه هو تأخير المصدر نفسه. قرار التداول ومسؤوليته على المستخدم وحده.</p></main>
 <footer class="foot">
@@ -351,20 +339,24 @@
       <a href="about.html">مين إحنا</a>
       <a href="privacy.html">سياسة الخصوصية</a>
       <a href="licenses.html">التراخيص</a>
+      <a href="whats-new.html">الجديد</a>
+      <a href="compare.html">مقارنة مع TradingView</a>
+      <a href="support.html">الدعم</a>
       <a href="download.html#android">التحميل والأذونات</a>
     </div>
     <div>
       <h4>روابط</h4>
       <a href="https://smc-chart-6oa.pages.dev/">افتح الشارت</a>
-      <a href="https://github.com/smcchart-app/smc-chart/releases/download/app-v3.4/smc-chart-3.4.apk">تحميل APK 3.4</a>
-      <a href="https://github.com/smcchart-app/smc-chart">GitHub</a>
+      <a href="https://github.com/smcchart-app/smc-chart/releases/download/app-v3.6.1/smc-chart-3.6.1.apk">تحميل APK 3.6.1</a>
     </div>
   </div>
   <div class="fbot">
-    <span>© 2026 SMC Chart · الموقع v117 · التطبيق 3.4</span>
+    <span>© 2026 SMC Chart · الموقع v130 · التطبيق 3.6.1</span>
     <span class="warn">الحسابات والمزامنة على الموقع الأساسي smc-chart-6oa.pages.dev</span>
     <span class="warn">أداة دراسة وتحليل فقط، مش نصيحة استثمارية. مفيش ضمان لأي نتيجة، وقرار التداول مسؤوليتك.</span>
   </div>
 </footer>
+<script src="ios.js" defer></script>
+<script src="site.js" defer></script>
 </body>
 </html>
