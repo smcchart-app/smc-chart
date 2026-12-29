@@ -115,11 +115,12 @@ body.light #moreMenu{background:#fff;border-color:#e0e3eb}
 
 <script defer src="upd.js"></script>
 
-<script>/* v130: التحميل بعد أول رسم بقى متوازي بدل سلسلة (كان ٢٦ ملف ورا بعض، كل واحد مستني اللي قبله).
+<script>/* v143: شريط أدوات الرسم العائم + البار السفلي والشاشات */
+   /* v130: التحميل بعد أول رسم بقى متوازي بدل سلسلة (كان ٢٦ ملف ورا بعض، كل واحد مستني اللي قبله).
    الترتيب التنفيذي زي ما هو بالظبط (async=false = تنزيل متوازي + تنفيذ بالترتيب).
    والملفات الثقيلة اللي مش لازمة للشارت (المحادثة، السكانر، المصادقة) بتتأجل لوقت الخمول. */
 window.addEventListener("load",function(){
-var Q=["tester.js","master.js","sltp.js","pattern.js","avwap.js","fav.js","sync.js","tuck.js","menu.js","theme.js","watch.js","axes.js","unhalt.js","hl.js","dbar.js","dtext.js","drtpl.js","wfilter.js","cdown.js","deadui.js"];
+var Q=["tvbar.js","nav.js","tester.js","master.js","sltp.js","pattern.js","avwap.js","fav.js","sync.js","tuck.js","menu.js","theme.js","watch.js","axes.js","unhalt.js","hl.js","dbar.js","dtext.js","drtpl.js","wfilter.js","cdown.js","deadui.js"];
 var LATE=["aichat.js","scan.js","scanhl.js","sharex.js","zoneai.js","auth.js","topbar.js"];
 function par(list,cb){var left=list.length;if(!left){if(cb)cb();return;}list.forEach(function(u){var s=document.createElement("script");s.src=u;s.async=false;s.onload=s.onerror=function(){if(--left<=0&&cb)cb();};document.body.appendChild(s);});}
 /* بنستنى أول خمول بعد load: عشان تنزيل الـ٢٠ ملف ما يزاحمش طلب بيانات الشارت (أول شمعة) */

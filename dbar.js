@@ -14,50 +14,58 @@
     const d = p.sel; if (!d) return; const T = d.type, tch = matchMedia('(pointer:coarse)').matches;
     const ds = d.ds == null ? (d.dash ? 1 : 0) : d.ds, w = d.w == null ? 1.5 : d.w;
     const col = toHex(d.color || '#2962ff');
-    let h = '<span class="db dbh" id="dbHd" title="اسحب لتحريك الشريط (ضغطتين = رجوع للوضع التلقائي)">⠿</span><button class="db" id="dbSet" title="كل الإعدادات">⋯</button><button class="db" id="dbDel" title="حذف" style="color:#ff9e9c">🗑</button>';
-    /* v113: ⬍ (التسوية الرأسية) اتشالت من الشريط — بقت في لوحة ⋯. ∠ (الأفقية) فاضلة زي ما هي */
-    if (canStraight(T)) h += '<button class="db" id="dbHz" title="تسوية أفقية: النقطة الأولى تفضل مكانها والتانية تتحرك لنفس سعرها">∠</button>';
-    if (T !== 'text') h += `<button class="db" id="dbDs" title="نمط الخط">${['—', '– –', '⋯'][ds] || '—'}</button><button class="db dbw" id="dbW" title="سمك الخط">${w}px</button>`;
-    h += `<label class="db dbc" title="${T === 'text' ? 'لون النص' : 'لون القلم'}" style="border-bottom:3px solid ${col}">${T === 'text' ? 'T' : '✎'}<input type="color" id="dbCc" value="${col}"></label>`;
-
-    /* v108: تحكم القناة المتوازية من الشريط — خط المنتصف والعرض */
-    h += `<button class="db" id="dbTpl" title="قوالب الرسم">▤</button>`;
-    if (T === 'channel') { h += `<button class="db ${d.mid === false ? '' : 'on'}" id="dbMid" title="خط المنتصف المتقطع (اضغط للإظهار/الإخفاء)">◍</button><button class="db dbw" id="dbWm" title="عرض القناة أقل">−</button><button class="db dbw" id="dbWp" title="عرض القناة أكتر">+</button>`; }
-    /* v108: النص — تعديل النص وموضعه، وأي رسمة ليها عنوان */
-    if (T === 'text') { const POSN = { inside: 'داخل', above: 'فوق', below: 'تحت', right: 'يمين', left: 'شمال' }; h += `<button class="db" id="dbTxt" title="تعديل النص">✎</button><button class="db dbw" id="dbFsM" title="حجم النص أصغر">A−</button><button class="db dbw" id="dbFs" title="حجم النص (اضغط للإعدادات)">${d.fs == null ? 13 : d.fs}px</button><button class="db dbw" id="dbFsP" title="حجم النص أكبر">A+</button><button class="db dbw" id="dbPos" title="موضع الكتابة (اضغط للتغيير)">${POSN[d.tpos || 'inside'] || 'داخل'}</button>`; }
-    else { h += `<button class="db" id="dbLb" title="${d.label ? 'تعديل العنوان: ' + d.label : 'إضافة عنوان على الرسمة'}">T</button>`; }
-    if (tch) h += `<button class="db ${p.moveMode ? 'on' : ''}" id="dbMv" title="وضع التحريك: اسحب في أي مكان والرسمة بتتحرك">✥</button>`;
-    h += '<button class="db" id="dbOk" title="تم">✓</button>';
+    /* v144: ترتيب تريدنج فيو بالظبط: ⋯ · حذف · تعديل الزاوية · السُمك · لون النص · لون الخط · نسخ · تمديد/شعاع · مقبض سحب */
+    const tc = toHex(d.tc || d.color);
+    const ext = canExt(T) ? (d.exr !== false && d.exr !== undefined ? !!d.exr : !!d.exr) : !!d.exl;
+    let h = '<button class="db" id="dbSet" title="كل الإعدادات (قفل · ترتيب · شفافية · تعديل الزاوية)">⋯</button>';
+    h += '<button class="db" id="dbDel" title="حذف" style="color:#ff9e9c">🗑</button>';
+    if (['trend', 'ray', 'arrow'].includes(T)) h += `<button class="db ${p.angleMode ? 'on' : ''}" id="dbAng" title="تعديل الزاوية: اسحب الطرف والخط بيلف حوالين نقطة البداية">∠</button>`;
+    if (T !== 'text') h += `<button class="db dbw" id="dbW" title="سُمك الخط">${(+w).toString().replace(/\.0$/, '')}px</button>`;
+    h += `<label class="db dbc" title="لون النص" style="border-bottom:3px solid ${tc}">T<input type="color" id="dbTc" value="${tc}"></label>`;
+    h += `<label class="db dbc" title="لون الخط" style="border-bottom:3px solid ${col}">✎<input type="color" id="dbCc" value="${col}"></label>`;
+    h += '<button class="db" id="dbDup" title="نسخ الرسمة">⧉</button>';
+    if (['trend', 'ray', 'hline', 'hray', 'rect'].includes(T)) h += `<button class="db ${ext ? 'on' : ''}" id="dbExt" title="تمديد الخط (شعاع)">⇥</button>`;
+    h += `<button class="db ${p.moveMode ? 'on' : ''}" id="dbGrip" title="مقبض سحب — اسحب الرسمة كلها">✥</button>`;
     bar.innerHTML = h; bar._d = d;
     const g = (id) => bar.querySelector('#' + id), upd = () => { p.saveDr(); p.sig = null; };
     g('dbSet').onclick = () => openDrawOpts(p);
     g('dbDel').onclick = () => p.delSel();
-    g('dbOk').onclick = () => { p.sel = null; p.moveMode = false; p.sig = null; syncSel(); };
-    const hd = g('dbHd'); if (hd) {
-      hd.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); const wrap = bar.parentNode, wr = wrap.getBoundingClientRect(), r = bar.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; try { hd.setPointerCapture(e.pointerId); } catch (er) {}
-        hd.onpointermove = (m) => { dpos = { x: m.clientX - wr.left - dx, y: m.clientY - wr.top - dy }; place(p); };
-        hd.onpointerup = hd.onpointercancel = () => { hd.onpointermove = hd.onpointerup = hd.onpointercancel = null; if (dpos) store.set('dbarPos', dpos); }; };
-      hd.ondblclick = () => { dpos = null; store.set('dbarPos', null); place(p); };
-    }
-    const hz = g('dbHz');
-    if (hz) hz.onclick = () => { if (window.__smcAlign) { window.__smcAlign('h'); return; } const a = d.pts; if (a.length >= 2 && !d.locked) { a[1].p = a[0].p; upd(); toast('نقطة البداية ثابتة — نقطة النهاية اتحركت'); } };
-    const dsB = g('dbDs'); if (dsB) dsB.onclick = () => { const cur = d.ds == null ? (d.dash ? 1 : 0) : d.ds; d.ds = (cur + 1) % 3; delete d.dash; dsB.textContent = ['—', '– –', '⋯'][d.ds]; upd(); };
-    const wB = g('dbW'); if (wB) wB.onclick = () => { const WS = [1, 1.5, 2, 3, 4, 6], cur = d.w == null ? 1.5 : d.w; const i = WS.findIndex((x) => x >= cur); d.w = WS[(i + 1) % WS.length]; wB.textContent = d.w + 'px'; upd(); };
-    const cc = g('dbCc'); if (cc) cc.oninput = () => { d.color = cc.value; cc.parentNode.style.borderBottomColor = cc.value; const c2 = $('#colorIn'); if (c2) c2.value = cc.value; upd(); };
-    /* v108 */
-    const tpB = g('dbTpl'); if (tpB) tpB.onclick = () => { if (window.DRTPL) window.DRTPL.popup(tpB, p); };
-    const midB = g('dbMid'); if (midB) midB.onclick = () => { d.mid = d.mid === false ? true : false; upd(); build(p); place(p); };
-    const wm = g('dbWm'); if (wm) wm.onclick = () => { const w = p.chanW ? p.chanW(d) : (d.cw || 0); d.cw = w * 0.8; upd(); };
-    const wp = g('dbWp'); if (wp) wp.onclick = () => { const w = p.chanW ? p.chanW(d) : (d.cw || 0); d.cw = w * 1.25; upd(); };
-    const tx = g('dbTxt'); if (tx) tx.onclick = () => { if (window.DTXT) window.DTXT.edit(p, d); };
-    const FS = [1, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 56, 72];
-    const stepFs = (dir) => { const cur = d.fs == null ? 13 : d.fs; let i = FS.findIndex((x) => x >= cur); if (i < 0) i = FS.length - 1; i = Math.max(0, Math.min(FS.length - 1, i + dir)); d.fs = FS[i]; if (typeof S !== 'undefined' && S.drD) { S.drD.fs = d.fs; try { saveDrD(); } catch (e) {} } upd(); build(p); place(p); };
-    const fm = g('dbFsM'); if (fm) fm.onclick = () => stepFs(-1);
-    const fp = g('dbFsP'); if (fp) fp.onclick = () => stepFs(1);
-    const fsB = g('dbFs'); if (fsB) fsB.onclick = () => openDrawOpts(p);
-    const posB = g('dbPos'); if (posB) posB.onclick = () => { const L = ['inside', 'above', 'below', 'right', 'left']; const i = L.indexOf(d.tpos || 'inside'); d.tpos = L[(i + 1) % L.length]; if (typeof S !== 'undefined' && S.drD) { S.drD.tpos = d.tpos; try { saveDrD(); } catch (e) {} } upd(); build(p); place(p); };
-    const lbB = g('dbLb'); if (lbB) lbB.onclick = () => { if (window.DTXT) window.DTXT.editLabel(p, d); };
-    const mv = g('dbMv'); if (mv) mv.onclick = () => { p.moveMode = !p.moveMode; mv.classList.toggle('on', p.moveMode); };
+    const ang = g('dbAng');
+    if (ang) ang.onclick = () => {
+      p.angleMode = !p.angleMode;
+      ang.classList.toggle('on', p.angleMode);
+      if (p.angleMode) { p.moveMode = false; toast('تعديل الزاوية: اسحب طرف الخط وهو بيلف حوالين نقطة البداية'); }
+      build(p); place(p);
+    };
+    const wB = g('dbW');
+    if (wB) wB.onclick = () => {
+      const WS = [1, 1.5, 2, 3, 4, 6], cur = d.w == null ? 1.5 : d.w;
+      let i = WS.findIndex((x) => x > cur + 0.001); if (i < 0) i = 0;
+      d.w = WS[i]; wB.textContent = (+d.w).toString().replace(/\.0$/, '') + 'px'; upd();
+    };
+    const tcc = g('dbTc');
+    if (tcc) tcc.oninput = () => { d.tc = tcc.value; tcc.parentNode.style.borderBottomColor = tcc.value; upd(); };
+    const cc = g('dbCc');
+    if (cc) cc.oninput = () => { d.color = cc.value; cc.parentNode.style.borderBottomColor = cc.value; const c2 = $('#colorIn'); if (c2) c2.value = cc.value; upd(); };
+    const dupB = g('dbDup');
+    if (dupB) dupB.onclick = () => {
+      const c = JSON.parse(JSON.stringify(d));
+      c.id = 'd' + Math.random().toString(36).slice(2, 9);
+      const rng = (p.data && p.data.length > 20) ? Math.abs(p.data[p.data.length - 1].high - p.data[0].low) : 0;
+      const off = rng ? rng * 0.004 : 0;
+      c.pts = (c.pts || []).map((q) => ({ t: q.t, p: q.p + off }));
+      if (c.pts[0] && c.pts[0].t) { const dt = p.data && p.data.length > 2 ? Math.abs(p.data[p.data.length - 1].t - p.data[p.data.length - 2].t) : 0; c.pts = c.pts.map((q) => ({ t: q.t + dt * 3, p: q.p })); }
+      p.drawings.push(c); p.saveDr(); p.sel = c; p.sig = null; syncSel(); build(p); place(p); toast('اتنسخت');
+    };
+    const extB = g('dbExt');
+    if (extB) extB.onclick = () => {
+      if (['trend', 'ray'].includes(T)) { d.exr = !(d.exr !== false); if (d.exr === false) d.exl = d.exl; }
+      else if (T === 'hline' || T === 'hray' || T === 'rect') { d.exl = !d.exl; d.exr = d.exl; }
+      extB.classList.toggle('on', ['trend', 'ray'].includes(T) ? d.exr !== false : !!d.exl);
+      upd(); toast('التمديد: ' + ((['trend', 'ray'].includes(T) ? d.exr !== false : !!d.exl) ? 'شغال' : 'مقفول'));
+    };
+    const grip = g('dbGrip');
+    if (grip) grip.onclick = () => { p.moveMode = !p.moveMode; grip.classList.toggle('on', p.moveMode); toast(p.moveMode ? 'مقبض السحب: اسحب الرسمة كلها' : 'المقبض اتقفل'); };
   }
 
   function place(p) {
