@@ -102,7 +102,7 @@ class Pane {
     this.i = i; this.sym = cfg.sym; this.tf = cfg.tf; this.data = []; this.drawings = []; this.sel = null; this.draft = null; this.drag = null; this.dragCur = null;
     this.maS = []; this.rp = null; this.alive = true; this.noMore = false; this.dead = false; this.meas = null; this.wsFail = 0;
     const el = this.el = document.createElement('div'); el.className = 'pane';
-    el.innerHTML = `<div class="phead"><b class="ps"></b><span class="pt"></span><span class="o"></span></div><div class="lg"></div>
+    el.innerHTML = `<div class="phead"><b class="ps"></b><span class="pt"></span><span class="o"></span><span class="lw" hidden>المباشر واقف — إعادة</span></div><div class="lg"></div>
       <div class="wrap"><div class="chart"></div><canvas class="ov"></canvas></div>
       <div class="sub rsi"><span class="sublabel">RSI 14</span></div><div class="sub macd"><span class="sublabel">MACD 12 26 9</span></div><div class="sub stoch"><span class="sublabel">Stoch</span></div><div class="sub atr"><span class="sublabel">ATR</span></div>`;
     $('#panes').appendChild(el);
@@ -380,10 +380,34 @@ class Pane {
     if (this.rp) return;
     if (this.sym.k === 'c') this.openWs(); else { this.poll = setInterval(() => this.pollStock(), 60000); }
   }
-  stopLive() { if (this.ws) { this.ws.onclose = null; try { this.ws.close(); } catch (e) {} this.ws = null; } clearInterval(this.poll); clearInterval(this.ping); clearTimeout(this.wsT); }
+  /* v146: شارة المباشر الواقف — بتظهر للمستخدم وبتدّي إعادة يدوية */
+  liveWarn(on) {
+    const b = this.el && this.el.querySelector('.lw'); if (!b) return;
+    b.hidden = !on;
+    if (on && !b._wired) {
+      b._wired = 1;
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.retryNow(); }, true);
+    }
+  }
+  retryNow() {
+    clearTimeout(this.wsT); this.wsFail = 0; this.wsDead = false; this.liveWarn(false);
+    try { if (this.ws) { this.ws.onclose = null; this.ws.close(); } } catch (e) {}
+    this.ws = null;
+    if (this.sym.k === 'c') this.openWs(); else { clearInterval(this.poll); this.poll = setInterval(() => this.pollStock(), 60000); this.pollStock(); }
+    try { toast('بنجدد الاتصال المباشر…'); } catch (e) {}
+  }
+  stopLive() { this.liveWarn(false); if (this.ws) { this.ws.onclose = null; try { this.ws.close(); } catch (e) {} this.ws = null; } clearInterval(this.poll); clearInterval(this.ping); clearTimeout(this.wsT); }
   openWs() {
     const x = venueOf(this.sym), iv = (typeof AGR !== 'undefined' && AGR[this.tf]) || this.tf;
-    const retry = () => { if (!this.alive || this.rp) return; this.wsFail++; if (this.wsFail > 12) { this.wsDead = true; return; } const d = Math.min(30000, 3000 * Math.pow(2, Math.min(this.wsFail - 1, 4))); this.wsT = setTimeout(() => this.openWs(), d); };
+    /* v146: الاتصال المباشر مابيموتش بصمت — بيعيد المحاولة للأبد (بحد 30 ثانية)،
+       وبعد 3 محاولات فاشلة بتظهر شارة «المباشر واقف — إعادة» يقدر المستخدم يدوس عليها. */
+    const retry = () => {
+      if (!this.alive || this.rp) return;
+      this.wsFail = (this.wsFail || 0) + 1;
+      if (this.wsFail >= 3) this.liveWarn(true);
+      const d = Math.min(30000, 2000 * Math.pow(2, Math.min(this.wsFail - 1, 4)));
+      this.wsT = setTimeout(() => this.openWs(), d);
+    };
     let ws;
     if (x === 'bybit') {
       ws = new WebSocket(XWS.bybit);
@@ -403,6 +427,8 @@ class Pane {
       ws.onmessage = (m) => { try { const k = JSON.parse(m.data).k; if (k) this.tick({ time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v, tb: +k.V }); } catch (e) {} };
     }
     this.ws = ws; ws.onclose = retry;
+    ws.addEventListener('open', () => { this.wsFail = 0; this.wsDead = false; this.liveWarn(false); });
+    ws.addEventListener('error', () => { /* onclose هيتعامل معاها */ });
     /* v133: ping عشان المنصات التانية ما تقفلش الاتصال */
     clearInterval(this.ping);
     if (x !== 'binance') this.ping = setInterval(() => { try { if (ws.readyState === 1) ws.send(x === 'okx' ? 'ping' : JSON.stringify({ op: 'ping' })); } catch (e) {} }, 18000);

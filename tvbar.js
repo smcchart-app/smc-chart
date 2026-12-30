@@ -3,8 +3,32 @@
    v145: المغناطيس اتشال من الشريط العائم (مكانه البار الجانبي بس)، والشريط نفسه بقى يتسحب بالصباع وبيتحفظ مكانه.
    شريط واحد فوق الشارت: خط اتجاه · فرشاة · مغناطيس · خط أفقي · شعاع · قناة موازية · شعاع أفقي · مستطيل · ⋯
    نفس ترتيب أيقونات تريدنج فيو في اللقطة اللي بعتها، والمغناطيس مفتاح جوه الشريط نفسه. */
+/* v146: دفاعي — لو أي اعتمادية (TOOLS / SVG / setTool / Pane / S / store) لسه مجتش،
+   بنستنى load وبعدها نعيد المحاولة، وأي سطر بيفشل ما يوقفش باقي الشريط. */
 (function () {
-  if (document.getElementById('tvbar')) return;
+  function deps() {
+    try {
+      return typeof TOOLS !== 'undefined' && typeof SVG !== 'undefined' && typeof Pane !== 'undefined'
+        && typeof S !== 'undefined' && typeof store !== 'undefined' && typeof setTool === 'function';
+    } catch (e) { return false; }
+  }
+  function boot() {
+    try {
+      if (document.getElementById('tvbar')) return true;
+      if (!deps()) return false;
+      init();
+      return !!document.getElementById('tvbar');
+    } catch (e) {
+      try { console.warn('tvbar: تعذر التهيئة', e && e.message); } catch (_) {}
+      return false;
+    }
+  }
+  if (boot()) return;
+  window.addEventListener('load', () => {
+    if (boot()) return;
+    [150, 500, 1200, 2500, 5000, 9000].forEach((t) => setTimeout(boot, t));
+  });
+  function init() {
   const IC = {
     trend: '<path d="M4.6 17.6L18.6 7.2"/><circle cx="4.6" cy="17.6" r="2.3"/><circle cx="18.6" cy="7.2" r="2.3"/><path d="M8.6 20.4L11.8 18"/>',
     brush: '<path d="M4 17.2l3-5.4 2.9 2.6 3.2-6 3.4 3"/><circle cx="19.4" cy="9.6" r="2"/>',
@@ -40,7 +64,7 @@
   function paint() {
     bar.querySelectorAll('.tvb[data-tool]').forEach((b) => b.classList.toggle('on', S.tool === b.dataset.tool));
   }
-  { const _st = window.setTool; window.setTool = function () { const r = _st.apply(this, arguments); try { paint(); } catch (e) {} return r; }; }
+  try { const _st = window.setTool; if (typeof _st === 'function') window.setTool = function () { const r = _st.apply(this, arguments); try { paint(); } catch (e) {} return r; }; } catch (e) {}
 
   /* ---- ⋯ كل الأدوات ---- */
   const more = document.createElement('div'); more.id = 'tvmorePanel'; more.hidden = true; more.dir = 'rtl';
@@ -125,12 +149,15 @@
     bar.addEventListener('pointerup', end, true);
     bar.addEventListener('pointercancel', end, true);
   })();
-  const _act = Pane.prototype.setActive;
-  Pane.prototype.setActive = function () { const r = _act.apply(this, arguments); try { place(); } catch (e) {} return r; };
-  const _render = Pane.prototype.render;
-  Pane.prototype.render = function () { const r = _render.apply(this, arguments); try { if (!bar.hidden) place(); } catch (e) {} return r; };
+  try {
+    const _act = Pane.prototype.setActive;
+    Pane.prototype.setActive = function () { const r = _act.apply(this, arguments); try { place(); } catch (e) {} return r; };
+    const _render = Pane.prototype.render;
+    Pane.prototype.render = function () { const r = _render.apply(this, arguments); try { if (!bar.hidden) place(); } catch (e) {} return r; };
+  } catch (e) { /* v146: باتشات الـrender ما توقفش الشريط */ }
   window.addEventListener('resize', () => setTimeout(place, 60));
   window.addEventListener('orientationchange', () => setTimeout(place, 200));
   [200, 900, 2200].forEach((t) => setTimeout(place, t));
   place(); paint();
+  }
 })();

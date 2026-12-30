@@ -417,6 +417,11 @@ body.light .plist{background:#fff;border-color:#e0e3eb}
 /* ===================== v143: شريط أدوات الرسم العائم (تريدنج فيو) ===================== */
 #tvbar{position:absolute;top:5px;left:6px;z-index:17;display:flex;align-items:center;gap:0;padding:2px 3px;width:max-content;max-width:calc(100% - 12px);box-sizing:border-box;cursor:grab;background:rgba(19,23,34,.97);border:1px solid #2a2e39;border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.5);direction:ltr;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 #tvbar[hidden]{display:none}
+/* v146: شارة «المباشر واقف — إعادة» في رأس البانل */
+.phead .lw{margin-inline-start:6px;font-size:10.5px;font-weight:600;color:#ffb4a2;background:rgba(239,83,80,.16);border:1px solid rgba(239,83,80,.45);border-radius:999px;padding:2px 8px;cursor:pointer;white-space:nowrap}
+.phead .lw[hidden]{display:none}
+.phead .lw:active{background:rgba(239,83,80,.3)}
+body.light .phead .lw{color:#b3261e;background:rgba(179,38,30,.1)}
 #tvbar.dragging{cursor:grabbing;box-shadow:0 10px 28px rgba(0,0,0,.65);border-color:#3a4a7a}
 #tvbar .tvb-grip{flex:0 0 auto;width:16px;height:34px;display:grid;place-items:center;color:#787b86;font-size:13px;line-height:1;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
 #tvbar .tvb{flex:0 0 auto;width:32px}
