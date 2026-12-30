@@ -50,15 +50,12 @@
   function setToken(t) { try { if (t) localStorage.setItem(PREFIX + 'tok', t); else localStorage.removeItem(PREFIX + 'tok'); } catch (e) {} }
 
   /* -------------------------------------------------------------- local data */
-  function allKeys() {
-    const out = [];
-    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(PREFIX) === 0) out.push(k.slice(PREFIX.length)); } } catch (e) {}
-    return out;
-  }
-  const mine = (k) => k !== UIDKEY && k !== META && k.indexOf(UID_DELIM) !== 0;
+  /* v147: بنقرا من namespace الهوية الحالية بس (store.keys) — مفيش مفتاح مشترك */
+  function allKeys() { return store.keys(); }
+  const mine = (k) => k !== META && k.charAt(0) !== '_';
   const liveList = (key, fromState) => {
-    const raw = localStorage.getItem(PREFIX + key);
-    if (raw != null) { try { return JSON.parse(raw); } catch (e) { return []; } }
+    const v = store.get(key, null);
+    if (v != null) return Array.isArray(v) ? v : [];
     try { return (typeof S !== 'undefined' && S && S[fromState]) || []; } catch (e) { return []; }
   };
   const symKeyOf = (s) => (s && s.k && s.s) ? s.k + ':' + s.s : '';
@@ -196,8 +193,9 @@
     });
   }
 
-  function saveVersions() { try { localStorage.setItem(PREFIX + META, JSON.stringify(versions)); } catch (e) {} }
-  function loadVersions() { try { versions = JSON.parse(localStorage.getItem(PREFIX + META) || '{}') || {}; } catch (e) { versions = {}; } }
+  /* v147: نسخ المزامنة بتتخزن في namespace الهوية كمان، مش في مفتاح مشترك */
+  function saveVersions() { try { store.set(META, versions); } catch (e) {} }
+  function loadVersions() { try { versions = store.get(META, {}) || {}; } catch (e) { versions = {}; } }
 
   function applyRecord(r) {
     suppress++;
@@ -242,6 +240,7 @@
     saveVersions();
     lastSync = new Date();
     setSyncState('متزامن ✓');
+    reloadDrawings();               /* v147: الرسومات المسحوبة تظهر من غير reload */
     /* v143: ارفع السجلات المحلية اللي السيرفر ما يعرفهاش — في كل الأحوال، حتى لو السيرفر فاضي.
        قبل كده كانت بتشتغل بس لو السيرفر رجّع حاجة، فالرسومات اللي بتتعمل قبل الدخول كانت تفضل محلية للأبد. */
     const fresh = [];
@@ -260,41 +259,65 @@
     return true;
   }
 
-  /* ------------------------------------------------------- profiles per user */
-  function snapshotFor(userId) {
-    allKeys().forEach((k) => {
-      if (!mine(k)) return;
-      try { localStorage.setItem(PREFIX + UID_DELIM + userId + ':' + k, localStorage.getItem(PREFIX + k)); } catch (e) {}
-    });
-  }
-  function wipeLocalUserData() {
-    allKeys().forEach((k) => { if (mine(k)) { try { localStorage.removeItem(PREFIX + k); } catch (e) {} } });
-    try { localStorage.removeItem(PREFIX + META); } catch (e) {}
-    versions = {};
-  }
-  function restoreFor(userId) {
-    const pre = PREFIX + UID_DELIM + userId + ':';
-    const keys = [];
-    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(pre) === 0) keys.push(k.slice(pre.length)); } } catch (e) {}
-    if (!keys.length) return false;
-    wipeLocalUserData();
-    keys.forEach((k) => { try { const v = localStorage.getItem(pre + k); if (v != null) localStorage.setItem(PREFIX + k, v); } catch (e) {} });
+  /* --------------------------------------------- v147: الهوية ومفاتيحها */
+  /* الهوية مصدرها السيرفر (/api/auth/me) — الدالة دي بس اللي بتغيّر الـnamespace */
+  function identity(uid) {
+    const cur = SMCC_ID.uid || '', next = uid || '';
+    if (cur === next) return false;
+    SMCC_ID.uid = next;
+    try { localStorage.setItem(PREFIX + UIDKEY, next); } catch (e) {}
     return true;
   }
-  function dropSnapshot(userId) {
-    const pre = PREFIX + UID_DELIM + userId + ':';
-    const keys = [];
-    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(pre) === 0) keys.push(k); } } catch (e) {}
-    keys.forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+  /* ترحيل المفاتيح القديمة المشتركة (smcc:dr:* من غير namespace) مرة واحدة.
+     رسومات مش مربوطة بهوية معروفة بتتحفظ جانبًا (_legacy:) — مش بتدخل أي حساب. */
+  function migrateLegacy() {
+    const legacy = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || k.indexOf(PREFIX) !== 0) continue;
+        const rest = k.slice(PREFIX.length);
+        if (rest.indexOf('_u:') === 0 || rest.indexOf('_g:') === 0 || rest.indexOf('_legacy:') === 0) continue;
+        if (rest === UIDKEY || rest === 'tok' || rest === '_acctBarHide') continue;
+        legacy.push(rest);
+      }
+    } catch (e) { return; }
+    if (!legacy.length) return;
+    const stamp = Date.now();
+    legacy.forEach((k) => {
+      const isDr = k.indexOf('dr:') === 0 || k.indexOf('_drt:') === 0 || k === 'drD';
+      const to = (isDr || SMCC_ID.uid) ? '_legacy:' + stamp + ':' : '_g:';
+      try {
+        const v = localStorage.getItem(PREFIX + k);
+        if (v == null) return;
+        localStorage.setItem(PREFIX + to + k, v);
+        localStorage.removeItem(PREFIX + k);
+      } catch (e) {}
+    });
   }
-  /* يتبعت قبل أول استخدام لبيانات المستخدم على الجهاز */
-  function switchToUser(userId) {
-    const prev = localStorage.getItem(PREFIX + UIDKEY);
-    if (prev === userId) return false;
-    if (prev && prev !== userId) { snapshotFor(prev); wipeLocalUserData(); }
-    const had = restoreFor(userId);
-    try { localStorage.setItem(PREFIX + UIDKEY, userId); } catch (e) {}
-    return had;
+  /* مطالبة واحدة: رسومات الزائر تتنقل لمفاتيح الحساب أول ما يدخل */
+  function claimGuest() {
+    const ns = smccNS();
+    if (ns === '_g:') return 0;
+    const g = store.at('_g:');
+    let n = 0;
+    g.keys().forEach((k) => {
+      if (k.indexOf('dr:') !== 0 && k.indexOf('_drt:') !== 0 && k !== 'drD') return;
+      g.move(k, ns); n++;
+    });
+    return n;
+  }
+  /* بعد أي تبديل هوية أو سحب من السيرفر: الشارت يقرا الرسومات من جديد */
+  function reloadDrawings() {
+    try {
+      if (typeof S === 'undefined' || !S || !S.panes) return;
+      S.panes.forEach((p) => { try { p.drawings = p.ldDr(p.sym); p.sel = null; p.sig = null; } catch (e) {} });
+    } catch (e) {}
+  }
+  /* reload مرة واحدة بس لكل هوية — عشان ما يحصلش loop */
+  function onceReload(tag) {
+    try { if (sessionStorage.getItem('smcc:idrl') === tag) return false; sessionStorage.setItem('smcc:idrl', tag); } catch (e) { return false; }
+    return true;
   }
 
   /* ------------------------------------------------------------------ ui */
@@ -352,6 +375,19 @@
     m.textContent = text || '';
   }
 
+  function acctClick(e) {
+    if (e) { try { e.preventDefault(); e.stopPropagation(); } catch (er) {} }
+    try { if (ME) openAccount(); else openAuth('login'); } catch (er) {}
+  }
+  try {
+    if (!window.__smccAcctClick) {
+      window.__smccAcctClick = 1;
+      document.addEventListener('click', (e) => {
+        const t = e.target && e.target.closest ? e.target.closest('#acctBtn') : null;
+        if (t) acctClick(e);
+      }, true);
+    }
+  } catch (e) {}
   function mountChrome() {
     try {
       if (!document.getElementById('acctBtn')) {
@@ -360,7 +396,7 @@
         const panelBtn = document.getElementById('btnPanel');
         /* v138: btnPanel ممكن يكون اتنقل لقائمة ⋯ — لازم نتأكد إنه ابن #top قبل insertBefore */
         if (top) { if (panelBtn && panelBtn.parentNode === top) top.insertBefore(b, panelBtn); else top.appendChild(b); }
-        b.onclick = () => (ME ? openAccount() : openAuth('login'));
+        /* v147: الهاندلر مفوّض على document — الزرار بيتعاد رسمه من topbar.js وكان بيضيع الدوسة الأولى */
       }
     } catch (e) {}
     paintChrome();
@@ -483,8 +519,8 @@
         setToken(r.j.token);
         if (!(await sessionStuck())) { msg(w, 'الدخول نجح بس الجهاز رافض يحفظ الجلسة (كوكي محظور) — افتح الموقع في المتصفح أو حدّث التطبيق.', 'err'); return; }
         if (r.j.pending === 'check_mail') { msg(w, 'لو الإيميل ده مش مسجل عندنا، هيوصلك كود. ولو مسجل بالفعل هيوصلك رابط استعادة كلمة السر.', 'ok'); return; }
-        await afterLogin(r.j.user, t, r.j.verify_mail);
-        hide();
+        hide();                 /* v147: النافذة تقفل فورًا بعد نجاح التسجيل/الدخول */
+        await afterLogin(r.j.user, t, r.j.verify_mail, r.j.token);
       };
       ps.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
       if (t === 'login') mountGoogle(pane.querySelector('#awGoogle'), w);
@@ -513,8 +549,8 @@
       if (!r.ok) { msg(w, r.j.message || 'الكود غلط', 'err'); return; }
       setToken(r.j.token);
       if (!(await sessionStuck())) { msg(w, 'الدخول نجح بس الجهاز رافض يحفظ الجلسة (كوكي محظور) — افتح الموقع في المتصفح أو حدّث التطبيق.', 'err'); return; }
-      await afterLogin(r.j.user, 'login');
       hide();
+      await afterLogin(r.j.user, 'login', null, r.j.token);
     };
   }
 
@@ -530,9 +566,12 @@
     return false;
   }
 
-  async function afterLogin(user, tab, verifyMail) {
+  async function afterLogin(user, tab, verifyMail, tok) {
     ME = user;
-    switchToUser(user.id);
+    if (tok) setToken(tok);
+    identity(user.id);          /* v147: المفاتيح بقت تحت الحساب ده */
+    claimGuest();               /* v147: رسومات الزائر تتنقل مرة واحدة للحساب */
+    try { sessionStorage.removeItem('smcc:idrl'); } catch (e) {}
     loadVersions();
     paintChrome();
     toast2(tab === 'register' ? 'الحساب اتعمل ✓' : 'أهلاً بيك 👋');
@@ -636,8 +675,7 @@
       if (!ok && !confirm('فيه تغييرات لسه مااترفعتش. تسجيل الخروج برضه؟ (هتتحفظ نسخة على الجهاز)')) return;
       await api('/auth/logout', { method: 'POST' });
       setToken('');
-      snapshotFor(ME.id);
-      wipeLocalUserData();
+      identity('');                       /* v147: بيانات الحساب بتفضل في مفاتيحه */
       try { localStorage.removeItem(PREFIX + UIDKEY); } catch (e) {}
       ME = null; hide(); paintChrome();
       toast2('خرجت من الحساب');
@@ -670,7 +708,8 @@
       const password = w.querySelector('#awDelPass').value;
       const r = await api('/auth/account', { method: 'DELETE', body: { password } });
       if (!r.ok) { msg(w, r.j.message || 'تعذر الحذف', 'err'); return; }
-      dropSnapshot(ME.id); wipeLocalUserData();
+      try { const ns = smccNS(); const a = store.at(ns); a.keys().forEach((k) => a.del(k)); } catch (e) {}
+      identity('');
       try { localStorage.removeItem(PREFIX + UIDKEY); } catch (e) {}
       ME = null; hide(); paintChrome();
       toast2('الحساب اتمسح');
@@ -697,7 +736,12 @@
     const probe = await api('/auth/health');
     ACCOUNTS = !!(probe.ok && probe.j && probe.j.db);
     /* v138: الجلسة الأول — أي خطأ في تركيب واجهة الحساب ما يمنعش تسجيل الدخول */
-    try { const r0 = await api('/auth/me'); ME = (r0.ok && r0.j.user) || null; if (ME) switchToUser(ME.id); } catch (e) { ME = null; }
+    try { const r0 = await api('/auth/me'); ME = (r0.ok && r0.j.user) || null; } catch (e) { ME = null; }
+    /* v147: الهوية اللي على الجهاز لازم تطابق اللي السيرفر بيقولها — غير كده نعيد التحميل مرة واحدة */
+    if (ME && ME.id !== SMCC_ID.uid && onceReload('u:' + ME.id)) { identity(ME.id); location.reload(); return; }
+    if (!ME && SMCC_ID.uid && onceReload('g')) { identity(''); location.reload(); return; }
+    if (ME) identity(ME.id);
+    migrateLegacy();
     try { mountChrome(); } catch (e) {}
     if (!ACCOUNTS) { paintChrome(); return; }
     installGates();
@@ -713,7 +757,7 @@
     const r = await api('/auth/me');
     ME = (r.ok && r.j.user) || null;
     if (!ME && token()) setToken('');
-    if (ME) switchToUser(ME.id);
+    if (ME) identity(ME.id);
     paintChrome();
     if (ME) {
       await pull(false);

@@ -1,9 +1,32 @@
 /* helpers: storage, data sources, indicators */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+/* v147: كل مفاتيح بيانات المستخدم مربوطة بالهوية. الهوية بتيجي من /api/auth/me بس،
+   وبتتخزن في smcc:_uid كتلميح للجهاز وبتتأكد من السيرفر في كل تحميل.
+   الزائر ليه namespace مستقل (_g:) والحساب ليه (_u:<id>:) — مفيش مفتاح مشترك. */
+const SMCC_ID = { uid: '' };
+try { SMCC_ID.uid = localStorage.getItem('smcc:_uid') || ''; } catch (e) {}
+const SMCC_DEVICE = { _uid: 1, tok: 1, _acctBarHide: 1 };   /* على مستوى الجهاز، مش بيانات حساب */
+function smccNS() { return SMCC_ID.uid ? '_u:' + SMCC_ID.uid + ':' : '_g:'; }
+function smccKey(k) { return 'smcc:' + (SMCC_DEVICE[k] ? '' : smccNS()) + k; }
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('smcc:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('smcc:' + k, JSON.stringify(v)); } catch (e) {} },
+  get(k, d) { try { const v = localStorage.getItem(smccKey(k)); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(smccKey(k), JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(smccKey(k)); } catch (e) {} },
+  keys() {
+    const pre = smccKey(''), out = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(pre) === 0) out.push(k.slice(pre.length)); } } catch (e) {}
+    return out;
+  },
+  /* وصول خام لـnamespace معيّن — للترحيل والمطالبة بس */
+  at(ns) {
+    const pre = 'smcc:' + ns;
+    return {
+      keys() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(pre) === 0) out.push(k.slice(pre.length)); } } catch (e) {} return out; },
+      move(k, toNs) { try { const v = localStorage.getItem(pre + k); if (v == null) return; localStorage.setItem('smcc:' + toNs + k, v); localStorage.removeItem(pre + k); } catch (e) {} },
+      del(k) { try { localStorage.removeItem(pre + k); } catch (e) {} },
+    };
+  },
 };
 const TFS = { '1m': 60, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '1d': 86400, '1w': 604800 };
 const AGR = { '7m': '1m', '3h': '1h' }; /* فريمات مخصصة بتتجمّع من فريم مصدر */

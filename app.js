@@ -714,11 +714,25 @@ class Pane {
   }
   isLineT(t) { return t === 'trend' || t === 'ray' || t === 'arrow' || t === 'channel' || t === 'fork'; }
   lines(d, P, W) {
-    const a = P[0], b = P[1], c = P[2], ext = (p, q) => { const dx = q.x - p.x, dy = q.y - p.y; if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return q; const m = 4000 / Math.hypot(dx, dy); return { x: p.x + dx * m, y: p.y + dy * m }; };
+    const a = P[0], b = P[1];
+    let c = P[2];
+    if (!c && d && d.pts && d.pts.length >= 2) {
+      const t3 = this.third(d);
+      if (t3 && t3.t != null && t3.p != null) { const qx = this.t2x(t3.t), qy = this.p2y(t3.p); if (qx != null && qy != null) c = { x: qx, y: qy }; }
+    }
+    const ext = (p, q) => { const dx = q.x - p.x, dy = q.y - p.y; if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return q; const m = 4000 / Math.hypot(dx, dy); return { x: p.x + dx * m, y: p.y + dy * m }; };
     if (d.type === 'trend' || d.type === 'ray') { const r = d.type === 'ray' ? d.exr !== false : !!d.exr, l = !!d.exl; const e = r ? ext(a, b) : b, st = l ? ext(b, a) : a; return [[st.x, st.y, e.x, e.y]]; }
     if (d.type === 'arrow') return [[a.x, a.y, b.x, b.y]];
     if (d.type === 'channel') { const dx = b.x - a.x, off = Math.abs(dx) < 1e-6 ? 0 : c.y - (a.y + (b.y - a.y) * (c.x - a.x) / dx); return [[a.x, a.y, b.x, b.y], [a.x, a.y + off, b.x, b.y + off]]; }
-    if (d.type === 'fork') { const m = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2 }, vx = m.x - a.x, vy = m.y - a.y, e0 = ext(a, m), e1 = ext(b, { x: b.x + vx, y: b.y + vy }), e2 = ext(c, { x: c.x + vx, y: c.y + vy }); return [[a.x, a.y, e0.x, e0.y], [b.x, b.y, e1.x, e1.y], [c.x, c.y, e2.x, e2.y]]; }
+    /* v148: الشوكة = خط أساسي (١→٢) + ضلع موازي بإزاحة النقطة ٣ عن النقطة ٢ (منطق القناة) */
+    if (d.type === 'fork') {
+      const base0 = [a.x, a.y, ext(a, b).x, ext(a, b).y];
+      if (!c) return [base0];
+      const vx = c.x - b.x, vy = c.y - b.y;
+      if (Math.abs(vx) < 0.01 && Math.abs(vy) < 0.01) return [base0];
+      const a2 = { x: a.x + vx, y: a.y + vy }, b2 = { x: b.x + vx, y: b.y + vy }, e1 = ext(a2, b2);
+      return [base0, [a2.x, a2.y, e1.x, e1.y]];
+    }
     return [];
   }
   hit(x, y) { const c = matchMedia('(pointer:coarse)').matches; return this.hit1(x, y, c ? 1.4 : 1) || (c ? this.hit1(x, y, 2.6) : null); }
@@ -785,6 +799,14 @@ class Pane {
       if (tool === 'brush') { if (this.draft && this.draft.type === 'brush') { this.finish(); return; } this.draft = { type: 'brush', pts: [pt], color: S.color, sx: x, sy: y, down: false }; this.sig = null; updateHint(); return; }
       if (tool === 'text') { const att = (this.sel && this.sel.type !== 'text') ? this.sel.id : null; if (window.DTXT) window.DTXT.open(this, pt, att); else { const tx = prompt('اكتب النص'); if (tx) this.add({ type: 'text', pts: [pt], text: tx, color: S.color, att }); else endTool(); } return; }
       if (tool === 'alert') { addAlert(this.sym, pt.p, this.lastPx()); endTool(); this.sig = null; return; }
+      /* v148: الشوكة ٣ نقرات حقيقية — البداية، القاع/القمة الأول، والتاني */
+      if (tool === 'fork') {
+        if (!this.draft || this.draft.type !== 'fork') { this.draft = { type: 'fork', pts: [pt, pt, pt], color: S.color, sx: x, sy: y, down: false, d3: 1 }; this.sig = null; updateHint(); return; }
+        const i3 = this.draft.d3 || 1;
+        this.draft.pts[i3] = pt; this.draft.d3 = i3 + 1;
+        if (this.draft.d3 >= 3) { this.finish(); return; }
+        this.sig = null; updateHint(); return;
+      }
       if (this.draft) { this.draft.pts[1] = pt; this.finish(); return; }
       this.draft = { type: tool, pts: [pt, pt], color: S.color, sx: x, sy: y, down: !this.tap }; this.sig = null; updateHint();
     };
@@ -847,7 +869,11 @@ class Pane {
       if (this.drag) { this.dragCur = null; this.sig = null; if (this.drag.moved) this.saveDr(); if (this.angleMode) { this.angleMode = false; try { updateHint(); } catch (e) {} } if (this.drag.h === -1 && this.moveMode) { this.moveMode = false; updateHint(); toast('خلص التحريك. السحب بيحرك الشارت تاني'); } this.drag = null; setTimeout(() => (this._blocking = false), 0); return; }
       if (this.draft && this.draft.down) {
         this.draft.down = false; const { x, y } = rel(e); updateHint();
-        if (Math.hypot(x - this.draft.sx, y - this.draft.sy) > 8) { this.draft.pts[1] = this.snap(x, y); this.finish(); }
+        if (Math.hypot(x - this.draft.sx, y - this.draft.sy) > 8) {
+          this.draft.pts[1] = this.snap(x, y);
+          if (this.draft.type === 'fork') { this.draft.d3 = 2; this.draft.down = false; this.sig = null; updateHint(); }
+          else this.finish();
+        }
       }
       setTimeout(() => (this._blocking = false), 0);
     };
@@ -910,7 +936,9 @@ class Pane {
     const dr = this.draft; this.draft = null; this.sig = null;
     if (dr.type === 'brush') { if (!dr.pts || dr.pts.length < 2) { endTool(); return; } this.add({ type: 'brush', pts: dr.pts, color: dr.color }); return; }
     if (dr.type === 'measure') { this.meas = dr; endTool(); return; }
-    const t3 = this.third(dr); if (t3 && dr.type !== 'channel') dr.pts = [dr.pts[0], dr.pts[1], t3];
+    const real3 = dr.d3 >= 3 && dr.pts[2] && dr.pts[2] !== dr.pts[1];
+    const t3 = real3 ? null : this.third(dr);
+    if (t3 && dr.type !== 'channel') dr.pts = [dr.pts[0], dr.pts[1], t3];
     this.add({ type: dr.type, pts: dr.pts, color: dr.color });
   }
   /* v108: الحذف على الرسمة المحددة بس — بالمرجع وبالـid، وبنسجّل الـid في المحذوفات
@@ -1054,6 +1082,11 @@ class Pane {
     else if (this.isLineT(d.type)) {
       const L = this.lines(d, P, W); ctx.beginPath(); L.forEach((q) => { ctx.moveTo(q[0], q[1]); ctx.lineTo(q[2], q[3]); }); ctx.stroke();
       if (d.type === 'channel') { ctx.globalAlpha = d.fa == null ? 0.1 : d.fa; ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); ctx.lineTo(L[0][2], L[0][3]); ctx.lineTo(L[1][2], L[1][3]); ctx.lineTo(L[1][0], L[1][1]); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; if (d.mid !== false) { ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo((L[0][0] + L[1][0]) / 2, (L[0][1] + L[1][1]) / 2); ctx.lineTo((L[0][2] + L[1][2]) / 2, (L[0][3] + L[1][3]) / 2); ctx.stroke(); ctx.setLineDash([]); } }
+      if (d.type === 'fork' && P[2]) {
+        const vx = P[2].x - b.x, vy = P[2].y - b.y;
+        ctx.save(); ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.strokeStyle = hexA(base, .8);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + vx, a.y + vy); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + vx, b.y + vy); ctx.stroke(); ctx.restore();
+      }
       if (d.type === 'arrow') { const ang = Math.atan2(b.y - a.y, b.x - a.x); ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - 14 * Math.cos(ang - 0.4), b.y - 14 * Math.sin(ang - 0.4)); ctx.lineTo(b.x - 14 * Math.cos(ang + 0.4), b.y - 14 * Math.sin(ang + 0.4)); ctx.closePath(); ctx.fill(); }
       handles();
     }
@@ -1354,7 +1387,8 @@ function renderWatch() {
     const chTxt = (typeof ch === 'number' && isFinite(ch)) ? (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%' : '—';
     let oldTag = '';
     if (s.k === 's' && S.lastT && S.lastT[symKey(s)]) { const dt = new Date(S.lastT[symKey(s)]); if (dt.toDateString() !== new Date().toDateString()) oldTag = `<div class="old" title="آخر بيانات ${dt.toLocaleDateString('en-GB')}">· ${dt.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })}</div>`; }
-    r.innerHTML = `<span class="nm">${s.s}</span><span class="pr">${px > 0 ? fmtP(px) : '...'}<div class="ch ${(typeof ch === 'number' && isFinite(ch)) ? (ch >= 0 ? 'up' : 'dn') : ''}">${chTxt}</div>${oldTag}</span><span class="x" data-i="${i}">×</span>`;
+    const pxTxt = px > 0 ? fmtP(px) : (s.k === 's' ? '<span class="muted" title="السعر بييجي من مصدر متأخر (Yahoo)">متأخر</span>' : '...');
+    r.innerHTML = `<span class="nm">${s.s}</span><span class="pr">${pxTxt}<div class="ch ${(typeof ch === 'number' && isFinite(ch)) ? (ch >= 0 ? 'up' : 'dn') : ''}">${chTxt}</div>${oldTag}</span><span class="x" data-i="${i}">×</span>`;
     r.onclick = (e) => { if (e.target.classList.contains('x')) { S.watch.splice(i, 1); store.set('watch', S.watch); renderWatch(); return; } S.act.setSymbol(s); if (innerWidth <= 820) $('#side').classList.add('hide'); };
     n.appendChild(r);
   });
@@ -1369,7 +1403,22 @@ async function pollWatch() {
     const keys = new Set([...S.watch, ...S.alerts.filter((a) => !a.done).map((a) => ({ k: a.key.split(':')[0], s: a.key.split(':').slice(1).join(':') })), ...S.paper.pos.map((p) => ({ k: p.key.split(':')[0], s: p.key.split(':').slice(1).join(':') }))].map(symKey));
     const cr = [...keys].filter((k) => k[0] === 'c').map((k) => k.slice(2));
     if (cr.length) { const a = await binGet('/api/v3/ticker/24hr?symbols=' + encodeURIComponent(JSON.stringify(cr.slice(0, 100)))); a.forEach((x) => { const k = 'c:' + x.symbol; S.last[k] = +x.lastPrice; S.chg[k] = +x.priceChangePercent; checkAlerts(k, +x.lastPrice); }); }
-    for (const k of [...keys].filter((k) => k[0] === 's').slice(0, 8)) { try { const r = await fetch(`/api/yf?symbol=${encodeURIComponent(k.slice(2))}&interval=1d&range=5d`); const d = await r.json(); const cs = (d.candles || []).filter((x) => x && isFinite(x.c) && x.c > 0); if (cs.length) { S.lastT = S.lastT || {}; S.lastT[k] = cs[cs.length - 1].t; } if (cs.length > 1) { const p = cs[cs.length - 1].c, prev = cs[cs.length - 2].c; if (p > 0 && prev > 0) { S.last[k] = p; S.chg[k] = (p - prev) / prev * 100; checkAlerts(k, p); } else { S.chg[k] = null; } } else if (cs.length) { S.chg[k] = null; } } catch (e) {} }
+    /* v148: كل الأسهم بتتجاب (مش ٨ بس)، والسعر بيتحط حتى لو شمعة واحدة — عشان الأسهم المصرية */
+    const stk = [...keys].filter((k) => k[0] === 's');
+    for (const k of stk) {
+      try {
+        const r = await fetch(`/api/yf?symbol=${encodeURIComponent(k.slice(2))}&interval=1d&range=5d`);
+        const d = await r.json();
+        const cs = (d.candles || []).filter((x) => x && isFinite(x.c) && x.c > 0);
+        if (!cs.length) continue;
+        S.lastT = S.lastT || {};
+        S.lastT[k] = cs[cs.length - 1].t;
+        const p = cs[cs.length - 1].c;
+        if (p > 0) { S.last[k] = p; checkAlerts(k, p); }
+        if (cs.length > 1) { const prev = cs[cs.length - 2].c; S.chg[k] = (p > 0 && prev > 0) ? (p - prev) / prev * 100 : null; }
+        else S.chg[k] = null;
+      } catch (e) {}
+    }
     renderWatch(); paperTick();
   } catch (e) {}
   polling = false;
@@ -1461,7 +1510,7 @@ buildTools(); buildTfs(); buildSide(); buildPanes();
 setInterval(pollWatch, 20000); setTimeout(pollWatch, 1500);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
 
-const HINTS = { ray: 'شعاع: اسحب من نقطة لنقطة والخط بيكمل للنهاية', arrow: 'سهم: اسحب من الذيل للرأس', vline: 'خط رأسي: اضغط على الشمعة', channel: 'قناة: اسحب الخط الأساسي، بعدين اسحب الدايرة التالتة لعرض القناة', fork: 'Pitchfork: اسحب من نقطة البداية للقمة، والتالتة تتظبط بالدواير', fibext: 'فيبوناتشي امتداد: اسحب من البداية للنهاية', pos: 'صفقة: اسحب من سعر الدخول للهدف، الوقف بيتحط تلقائي ويتعدل بالدايرة', trend: 'خط ترند: اسحب بإصبعك من نقطة البداية للنهاية، أو اضغط نقطتين (بداية ثم نهاية)', hline: 'خط أفقي: اضغط على السعر اللي عايزه', rect: 'مستطيل: اسحب بين ركنين، أو اضغط ركنين', fib: 'فيبوناتشي: اسحب من القاع للقمة (أو العكس)، أو اضغط نقطتين', measure: 'قياس: اسحب بين نقطتين، أو اضغط نقطتين', text: 'نص: اضغط مكان النص ثم اكتبه', alert: 'تنبيه: اضغط على السعر اللي عايز تتنبه عنده' };
+const HINTS = { ray: 'شعاع: اسحب من نقطة لنقطة والخط بيكمل للنهاية', arrow: 'سهم: اسحب من الذيل للرأس', vline: 'خط رأسي: اضغط على الشمعة', channel: 'قناة: اسحب الخط الأساسي، بعدين اسحب الدايرة التالتة لعرض القناة', fork: 'Pitchfork: ٣ نقرات — البداية، القاع/القمة الأول، والتاني (أو اسحب من البداية وبعدها اضغط التالتة)', fibext: 'فيبوناتشي امتداد: اسحب من البداية للنهاية', pos: 'صفقة: اسحب من سعر الدخول للهدف، الوقف بيتحط تلقائي ويتعدل بالدايرة', trend: 'خط ترند: اسحب بإصبعك من نقطة البداية للنهاية، أو اضغط نقطتين (بداية ثم نهاية)', hline: 'خط أفقي: اضغط على السعر اللي عايزه', rect: 'مستطيل: اسحب بين ركنين، أو اضغط ركنين', fib: 'فيبوناتشي: اسحب من القاع للقمة (أو العكس)، أو اضغط نقطتين', measure: 'قياس: اسحب بين نقطتين، أو اضغط نقطتين', text: 'نص: اضغط مكان النص ثم اكتبه', alert: 'تنبيه: اضغط على السعر اللي عايز تتنبه عنده' };
 const TYPE_NAME = { trend: 'خط ترند', hline: 'خط أفقي', vline: 'خط رأسي', ray: 'شعاع', arrow: 'سهم', rect: 'مستطيل', channel: 'قناة موازية', fork: 'Pitchfork', fib: 'فيبوناتشي', fibext: 'فيبوناتشي امتداد', pos: 'صفقة Long/Short', text: 'نص' };
 function openDrawOpts(p) {
   const d = p.sel; if (!d) return; const T = d.type;
