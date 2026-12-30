@@ -1,5 +1,6 @@
 /* v143/v144: شريط أدوات الرسم العائم زي تطبيق تريدنج فيو بالظبط (طلب المستخدم 2026-12-30).
    v144: المغناطيس بقى 3 حالات (ضعيف / قوي / ملغي) وبيتحفظ الاختيار.
+   v145: المغناطيس اتشال من الشريط العائم (مكانه البار الجانبي بس)، والشريط نفسه بقى يتسحب بالصباع وبيتحفظ مكانه.
    شريط واحد فوق الشارت: خط اتجاه · فرشاة · مغناطيس · خط أفقي · شعاع · قناة موازية · شعاع أفقي · مستطيل · ⋯
    نفس ترتيب أيقونات تريدنج فيو في اللقطة اللي بعتها، والمغناطيس مفتاح جوه الشريط نفسه. */
 (function () {
@@ -18,28 +19,14 @@
   const bar = document.createElement('div');
   bar.id = 'tvbar'; bar.dir = 'ltr'; bar.hidden = true;
   /* ترتيب الأيقونات زي تريدنج فيو: أول ٨ أدوات + ⋯ */
-  const BTNS = [['trend', 'خط اتجاه'], ['brush', 'فرشاة'], ['__mag', 'المغناطيس: ضعيف / قوي / ملغي'], ['hline', 'خط أفقي'], ['ray', 'شعاع'], ['channel', 'قناة موازية'], ['hray', 'شعاع أفقي'], ['rect', 'مستطيل'], ['__more', 'كل الأدوات']];
-  bar.innerHTML = BTNS.map(([k, t]) => `<button class="tvb" type="button" ${k[0] === '_' ? `id="tv${k.slice(2)}"` : `data-tool="${k}"`} title="${t}" aria-label="${t}"><svg viewBox="0 0 24 24">${IC[k[0] === '_' ? (k === '__mag' ? 'magnet' : 'more') : k]}</svg></button>`).join('');
+  const BTNS = [['trend', 'خط اتجاه'], ['brush', 'فرشاة'], ['hline', 'خط أفقي'], ['ray', 'شعاع'], ['channel', 'قناة موازية'], ['hray', 'شعاع أفقي'], ['rect', 'مستطيل'], ['__more', 'كل الأدوات']];
+  const gripHTML = '<span class="tvb-grip" title="اسحب الشريط لأي مكان" aria-label="مقبض سحب الشريط">⠿</span>';
+  bar.innerHTML = gripHTML + BTNS.map(([k, t]) => `<button class="tvb" type="button" ${k[0] === '_' ? `id="tv${k.slice(2)}"` : `data-tool="${k}"`} title="${t}" aria-label="${t}"><svg viewBox="0 0 24 24">${IC[k[0] === '_' ? (k === '__mag' ? 'magnet' : 'more') : k]}</svg></button>`).join('');
   document.body.appendChild(bar);
   ['pointerdown', 'touchstart', 'click', 'dblclick'].forEach((ev) => bar.addEventListener(ev, (e) => e.stopPropagation()));
 
-  /* ---- المغناطيس: 3 حالات زي تريدنج فيو (ضعيف / قوي / ملغي) — v144 ---- */
-  const magBtn = bar.querySelector('#tvmag');
-  magBtn.insertAdjacentHTML('beforeend', '<b class="tvb-badge"></b>');
-  const magBadge = magBtn.querySelector('.tvb-badge');
-  const paintMag = () => {
-    const m = magMode();
-    magBtn.classList.toggle('on', m === 'strong');
-    magBtn.classList.toggle('magon', m === 'strong');
-    magBtn.classList.toggle('magweak', m === 'weak');
-    magBtn.classList.toggle('magoff', m === 'off');
-    magBadge.textContent = m === 'weak' ? 'ض' : m === 'strong' ? 'ق' : '';
-    magBtn.title = 'المغناطيس: ' + MAG_LBL[m] + ' — دوس تبدّل بين ضعيف / قوي / ملغي';
-    magBtn.setAttribute('aria-label', 'المغناطيس: ' + MAG_LBL[m]);
-  };
-  magBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); magCycle(); paintMag(); };
-  window.addEventListener('magchange', paintMag);
-  paintMag();
+  /* v145: المغناطيس بقى في البار الجانبي بس (#sbMag). اتشال من هنا خالص كمان عشان خطأ
+     «magMode is not defined» اللي ظهر على الحي لما tvbar.js اشتغل قبل app.js. */
 
   /* ---- اختيار الأداة ---- */
   bar.addEventListener('click', (e) => {
@@ -52,7 +39,6 @@
   });
   function paint() {
     bar.querySelectorAll('.tvb[data-tool]').forEach((b) => b.classList.toggle('on', S.tool === b.dataset.tool));
-    paintMag();
   }
   { const _st = window.setTool; window.setTool = function () { const r = _st.apply(this, arguments); try { paint(); } catch (e) {} return r; }; }
 
@@ -87,7 +73,15 @@
   };
   document.addEventListener('click', (e) => { if (!more.hidden && !more.contains(e.target) && !e.target.closest('#tvmorePanel')) more.hidden = true; }, true);
 
-  /* ---- المكان: فوق الشارت في البانل النشط ---- */
+  /* ---- المكان: فوق الشارت في البانل النشط + سحب حر (v145) ---- */
+  let tpos = store.get('tvbarPos', null);
+  if (tpos && !(isFinite(tpos.x) && isFinite(tpos.y))) tpos = null;
+  function clampPos(wrap) {
+    if (!tpos) return;
+    const W = wrap.clientWidth || 0, H = wrap.clientHeight || 0;
+    const bw = bar.offsetWidth || 240, bh = bar.offsetHeight || 38;
+    tpos = { x: Math.max(2, Math.min(tpos.x, Math.max(2, W - bw - 2))), y: Math.max(2, Math.min(tpos.y, Math.max(2, H - bh - 2))) };
+  }
   function place() {
     const p = S && S.act; const wrap = p && p.el && p.el.querySelector('.wrap');
     if (!wrap) { bar.hidden = true; return; }
@@ -95,7 +89,42 @@
     const W = wrap.clientWidth || 0;
     if (W < 160) { bar.hidden = true; return; }
     bar.hidden = false;
+    if (tpos) { clampPos(wrap); bar.style.left = tpos.x + 'px'; bar.style.top = tpos.y + 'px'; bar.style.right = 'auto'; }
+    else { bar.style.left = ''; bar.style.top = ''; bar.style.right = ''; }
   }
+  /* سحب الشريط بالصباع: من المقبض أو من أي فراغ فيه (مش من الأزرار) */
+  (function dragInit() {
+    let dg = null;
+    bar.addEventListener('pointerdown', (e) => {
+      const onBtn = e.target.closest && e.target.closest('button');
+      const onGrip = e.target.closest && e.target.closest('.tvb-grip');
+      if (onBtn && !onGrip) return;
+      const wrap = bar.parentNode; if (!wrap) return;
+      const wr = wrap.getBoundingClientRect(), r = bar.getBoundingClientRect();
+      dg = { dx: e.clientX - r.left, dy: e.clientY - r.top, wr, moved: false, id: e.pointerId };
+      try { bar.setPointerCapture(e.pointerId); } catch (er) {}
+      bar.classList.add('dragging');
+      e.preventDefault(); e.stopPropagation();
+    }, true);
+    bar.addEventListener('pointermove', (e) => {
+      if (!dg || e.pointerId !== dg.id) return;
+      const wrap = bar.parentNode; if (!wrap) return;
+      const x = e.clientX - dg.wr.left - dg.dx, y = e.clientY - dg.wr.top - dg.dy;
+      if (Math.hypot(x - (tpos ? tpos.x : 0), y - (tpos ? tpos.y : 0)) > 2) dg.moved = true;
+      tpos = { x, y }; clampPos(wrap);
+      bar.style.left = tpos.x + 'px'; bar.style.top = tpos.y + 'px'; bar.style.right = 'auto';
+      e.preventDefault(); e.stopPropagation();
+    }, true);
+    const end = (e) => {
+      if (!dg) return;
+      bar.classList.remove('dragging');
+      if (dg.moved) { try { store.set('tvbarPos', tpos); } catch (er) {} }
+      dg = null;
+      try { e.stopPropagation(); } catch (er) {}
+    };
+    bar.addEventListener('pointerup', end, true);
+    bar.addEventListener('pointercancel', end, true);
+  })();
   const _act = Pane.prototype.setActive;
   Pane.prototype.setActive = function () { const r = _act.apply(this, arguments); try { place(); } catch (e) {} return r; };
   const _render = Pane.prototype.render;
