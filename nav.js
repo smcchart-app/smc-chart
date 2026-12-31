@@ -275,8 +275,17 @@
     const u = (window.SMC_AUTH && SMC_AUTH.user) || null;
     const nm = u ? (u.name || String(u.email || '').split('@')[0]) : 'زائر';
     const mail = u ? (u.email || '') : 'مش مسجل دخول';
+    /* v152: العدّاد كان بيدوّر على مفتاح «smcc:dr:» القديم، وبعد v147 كل المفاتيح بقت
+       مربوطة بالهوية (smcc:_u:<id>:dr:<sym> / smcc:_g:dr:<sym>) فكان بيقرا صفر دايمًا.
+       بنعدّ من store.keys() اللي بيرجّع مفاتيح الـnamespace الحالي من غير البادئة. */
     let drN = 0;
-    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('smcc:dr:') === 0) { const v = JSON.parse(localStorage.getItem(k) || '[]'); if (Array.isArray(v)) drN += v.length; } } } catch (e) {}
+    try {
+      store.keys().forEach((k) => {
+        if (k.indexOf('dr:') !== 0) return;
+        const v = store.get(k, []);
+        if (Array.isArray(v)) drN += v.length;
+      });
+    } catch (e) {}
     const alN = (S.alerts || []).length, wN = (S.watch || []).length;
     const ver = window.__SMCC_V || 'v143';
     root.innerHTML = `<div class="scr-h"><b>ملف التعريف</b></div>
@@ -303,7 +312,7 @@
         else if (a === 'theme') { const t = document.getElementById('btnTheme'); if (t) t.click(); else document.body.classList.toggle('light'); go('profile'); }
         else if (a === 'share') { const link = location.origin + '/'; if (navigator.share) navigator.share({ title: 'SMC Chart', url: link }).catch(() => {}); else { navigator.clipboard && navigator.clipboard.writeText(link); toast('اتنسخ لينك التطبيق'); } }
         else if (a === 'help') sheet('مركز المساعدة', (box) => { box.innerHTML = `<div class="calrow"><b>الرسم</b><i>اختار أداة من الشريط فوق الشارت، وبعدين دوس على نقطة البداية والنهاية. المغناطيس بيلزق الرسمة بأعلى/أدنى/فتح/إغلاق الشمعة.</i></div><div class="calrow"><b>الحساب والمزامنة</b><i>سجّل دخول من «الحساب والإعدادات» عشان رسوماتك وقائمتك تتنقل بين الموبايل والكمبيوتر.</i></div><div class="calrow"><b>الرموز</b><i>كريبتو من Binance، وأسهم وذهب من Yahoo (متأخرة شوية).</i></div><div class="calrow"><b>تنبيه</b><i>التطبيق أداة تحليل مش نصيحة مالية.</i></div>`; });
-        else if (a === 'about') sheet('عن التطبيق', (box) => { box.innerHTML = `<div class="calrow"><b>الإصدار</b><i>${esc(ver)} — نسخة المعاينة</i></div><div class="calrow"><b>الشارت</b><i>TradingView Lightweight Charts™ (رخصة Apache 2.0)</i></div><div class="calrow"><b>البيانات</b><i>Binance · Yahoo (غير رسمية) · CoinGecko</i></div><div class="calrow"><b>تنويه</b><i>أداة دراسة وتحليل فقط، مش نصيحة شراء أو بيع.</i></div>`; });
+        else if (a === 'about') sheet('عن التطبيق', (box) => { const _env = /preview/i.test(location.hostname) ? ' — نسخة المعاينة' : ''; box.innerHTML = `<div class="calrow"><b>الإصدار</b><i>${esc(ver)}${_env}</i></div><div class="calrow"><b>الشارت</b><i>TradingView Lightweight Charts™ (رخصة Apache 2.0)</i></div><div class="calrow"><b>البيانات</b><i>Binance · Yahoo (غير رسمية) · CoinGecko</i></div><div class="calrow"><b>تنويه</b><i>أداة دراسة وتحليل فقط، مش نصيحة شراء أو بيع.</i></div>`; });
       };
     });
   }

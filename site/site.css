@@ -163,10 +163,8 @@ th{color:var(--mut);font-weight:600;background:#0f141d}
 .btn-eq{border-color:#3b4a63;background:#18202e}
 
 @media(max-width:620px){
-  body{padding-bottom:84px}
-  .hero .btnrow{position:fixed;inset-inline:0;bottom:0;z-index:30;margin:0;padding:10px 12px;
-    background:rgba(11,14,20,.96);border-top:1px solid var(--line2);flex-direction:row;gap:8px;
-    backdrop-filter:blur(10px)}
+  /* v150: الشريط السفلي الثابت اتشال — كان بيغطي الفوتر ومكرر مع زرار الهيدر */
+  .hero .btnrow{flex-direction:row;gap:8px}
   .hero .btnrow .btn{width:auto;flex:1 1 0;padding:12px 8px;font-size:13.5px;min-height:44px}
 }
 
@@ -232,9 +230,10 @@ th{color:var(--mut);font-weight:600;background:#0f141d}
 .tiny a,.mut a{color:#8fb0ff}
 
 /* ===== v130: self-hosted Arabic font ===== */
+/* v150: خطوط مقتطعة على الحروف المستخدمة فعلاً + وزن اتنين بدل تلاتة (216KB → 57KB) */
 @font-face{font-family:"IBM Plex Sans Arabic";src:url("fonts/IBMPlexSansArabic-Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:"IBM Plex Sans Arabic";src:url("fonts/IBMPlexSansArabic-SemiBold.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap}
-@font-face{font-family:"IBM Plex Sans Arabic";src:url("fonts/IBMPlexSansArabic-Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("fonts/IBMPlexSansArabic-SemiBold.woff2") format("woff2");font-weight:600 700;font-style:normal;font-display:swap}
+
 body{font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
 
 /* ===== v130: sticky-header anchor offset ===== */

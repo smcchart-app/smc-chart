@@ -17,7 +17,8 @@
     /* v144: ترتيب تريدنج فيو بالظبط: ⋯ · حذف · تعديل الزاوية · السُمك · لون النص · لون الخط · نسخ · تمديد/شعاع · مقبض سحب */
     const tc = toHex(d.tc || d.color);
     const ext = canExt(T) ? (d.exr !== false && d.exr !== undefined ? !!d.exr : !!d.exr) : !!d.exl;
-    let h = '<button class="db" id="dbSet" title="كل الإعدادات (قفل · ترتيب · شفافية · تعديل الزاوية)">⋯</button>';
+    let h = '<span class="dbh" id="dbH" title="اسحب الشريط لأي مكان">⠿</span>';
+    h += '<button class="db" id="dbSet" title="كل الإعدادات (قفل · ترتيب · شفافية · تعديل الزاوية)">⋯</button>';
     h += '<button class="db" id="dbDel" title="حذف" style="color:#ff9e9c">🗑</button>';
     if (['trend', 'ray', 'arrow'].includes(T)) h += `<button class="db ${p.angleMode ? 'on' : ''}" id="dbAng" title="تعديل الزاوية: اسحب الطرف والخط بيلف حوالين نقطة البداية">∠</button>`;
     if (T !== 'text') h += `<button class="db dbw" id="dbW" title="سُمك الخط">${(+w).toString().replace(/\.0$/, '')}px</button>`;
@@ -25,6 +26,11 @@
     h += `<label class="db dbc" title="لون الخط" style="border-bottom:3px solid ${col}">✎<input type="color" id="dbCc" value="${col}"></label>`;
     h += '<button class="db" id="dbDup" title="نسخ الرسمة">⧉</button>';
     if (['trend', 'ray', 'hline', 'hray', 'rect'].includes(T)) h += `<button class="db ${ext ? 'on' : ''}" id="dbExt" title="تمديد الخط (شعاع)">⇥</button>`;
+    if (['trend', 'ray', 'arrow', 'channel', 'fork', 'fib', 'fibext', 'pos'].includes(T)) {
+      /* v149: رجّعنا زرارَي التسوية — النقطة الأولى (بداية الرسم) هي الثابتة */
+      h += '<button class="db" id="dbHz" title="تسوية أفقية: النقطة الأولى ثابتة والباقي على نفس السعر">↔</button>';
+      h += '<button class="db" id="dbVt" title="تسوية رأسية: النقطة الأولى ثابتة والباقي على نفس الوقت">↕</button>';
+    }
     h += `<button class="db ${p.moveMode ? 'on' : ''}" id="dbGrip" title="مقبض سحب — اسحب الرسمة كلها">✥</button>`;
     bar.innerHTML = h; bar._d = d;
     const g = (id) => bar.querySelector('#' + id), upd = () => { p.saveDr(); p.sig = null; };
@@ -86,6 +92,35 @@
     }
     bar.style.left = x + 'px'; bar.style.top = y + 'px';
   }
+
+  /* v150: سحب شريط الرسمة نفسها من المقبض ⠿ — مكانه بيتحفظ (dbarPos) زي باقي الأشرطة العائمة */
+  (function barDrag() {
+    let dd = null;
+    bar.addEventListener('pointerdown', (e) => {
+      const hd = e.target.closest && e.target.closest('#dbH'); if (!hd) return;
+      const wrap = bar.parentNode; if (!wrap) return;
+      const wr = wrap.getBoundingClientRect(), r = bar.getBoundingClientRect();
+      dd = { dx: e.clientX - r.left, dy: e.clientY - r.top, wr };
+      try { hd.setPointerCapture(e.pointerId); } catch (er) {}
+      bar.classList.add('dragging');
+      e.preventDefault(); e.stopPropagation();
+      const mv = (m) => {
+        if (!dd) return;
+        const W = wrap.clientWidth, bw = bar.offsetWidth || 280, bh = bar.offsetHeight || 40;
+        const x = m.clientX - dd.wr.left - dd.dx, y = m.clientY - dd.wr.top - dd.dy;
+        dpos = { x: Math.max(4, Math.min(x, W - bw - 4)), y: Math.max(4, Math.min(y, wrap.clientHeight - bh - 4)) };
+        bar.style.left = dpos.x + 'px'; bar.style.top = dpos.y + 'px';
+        m.preventDefault(); m.stopPropagation();
+      };
+      const up = () => {
+        if (!dd) return;
+        dd = null; bar.classList.remove('dragging');
+        try { if (dpos) store.set('dbarPos', dpos); } catch (er) {}
+        hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up);
+      };
+      hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+    }, true);
+  })();
 
   updateHint = function () {
     const p = S.act, h = document.getElementById('hint');

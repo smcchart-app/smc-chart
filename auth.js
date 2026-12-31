@@ -153,33 +153,35 @@
     return true;
   }
 
-  /* تعارض: الرسومات بنحتفظ بالنسختين (السيرفر + نسخة محلية جديدة)، الباقي السيرفر بيكسب */
+  /* v151: تعارض الرسومات = نعيد الرفع فوق نسخة السيرفر (بدون تكرار)، والإعدادات السيرفر بيكسب */
+  /* v151: التعارض ما بيعملش نسخة مكرّرة — بناخد رقم نسخة السيرفر ونعيد الرفع فوقها
+     (آخر كتابة تكسب)، ولو المحتوى نفسه أصلاً بنكتفي بتسجيل النسخة من غير أي كتابة. */
   async function resolveConflicts(list) {
-    const fixes = [];
+    const retry = [];
     for (const c of list) {
-      if (c.bucket === 'drawings' && c.server && c.server.payload) {
+      const key = recKey(c);
+      if (c.bucket === 'drawings' && c.server) {
         const sym = c.sym;
         const arr = store.get('dr:' + sym, []);
         const local = arr.find((d) => d && String(d.id) === String(c.id));
-        if (local) {
-          const copy = JSON.parse(JSON.stringify(local));
-          copy.id = uid4();
-          copy.label = (copy.label ? copy.label + ' ' : '') + '(نسخة)';
-          suppress++; store.set('dr:' + sym, arr.concat([copy])); suppress--;
-          fixes.push({ bucket: 'drawings', sym, id: copy.id, payload: copy, version: 0 });
-        }
-        versions['drawings|' + sym + '|' + c.id] = c.server.version;
+        const same = !!(local && JSON.stringify(local) === JSON.stringify(c.server.payload));
+        versions[key] = c.server.version;
+        if (local && !same) retry.push({ bucket: 'drawings', sym, id: String(c.id), payload: local, version: c.server.version });
       } else if (c.bucket === 'settings' && c.server) {
         const k = c.server.key || c.key;
         if (k && c.server.payload !== undefined) { suppress++; store.set(k, c.server.payload); suppress--; }
         if (k) versions['settings|' + k] = c.server.version;
       } else if (c.server) {
-        versions[c.bucket + '|' + (c.bucket === 'watchlist' ? c.sym : c.id)] = c.server.version;
+        versions[key] = c.server.version;
       }
     }
     saveVersions();
-    if (fixes.length) await api('/sync', { method: 'PUT', body: { records: fixes } });
-    if (fixes.length) toast('فيه نسخة أحدث من رسمة على السيرفر — الاحتفاظ بالاتنين');
+    if (retry.length) {
+      const r = await api('/sync', { method: 'PUT', body: { records: retry } });
+      if (r.ok) (r.j.results || []).forEach((res) => { if (res && res.ok) versions[recKey(res)] = res.version; });
+      saveVersions();
+    }
+    return retry.length;
   }
 
   /* v108: بعد ما المحذوفات توصل للسيرفر بنمسحها من الطابور المحلي */
@@ -354,6 +356,10 @@
 #acctWrap .aw-danger{color:#ff9e9c}
 #acctWrap .aw-badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:20px;background:rgba(38,166,154,.16);color:#6fe0d2;margin-inline-start:6px}
 #acctWrap .aw-badge.warn{background:rgba(247,201,72,.16);color:#f7c948}
+#acctWrap .aw-x{position:sticky;top:0;align-self:flex-end;margin:-6px -6px 0 0;background:transparent;border:0;color:var(--mut);font-size:18px;line-height:1;padding:4px 8px;cursor:pointer;z-index:2}
+#acctWrap .aw-x:active{color:var(--tx)}
+#acctBtn.pulse{animation:smccPulse 1.4s ease-out 2}
+@keyframes smccPulse{0%{box-shadow:0 0 0 0 rgba(41,98,255,.75)}100%{box-shadow:0 0 0 14px rgba(41,98,255,0)}}
 `;
   const styleEl = document.createElement('style'); styleEl.textContent = CSS; document.head.appendChild(styleEl);
 
@@ -366,7 +372,16 @@
     return n;
   };
   const box = (html) => el('div', { id: 'acctWrap' }, html);
-  function show(node) { modal(''); document.getElementById('modalBox').appendChild(node); document.getElementById('modal').hidden = false; }
+  /* v153: كل نافذة حساب ليها ✕ واضح، والضغط بره بيقفلها (موبايل مفيش فيه Escape) */
+  function withClose(node) {
+    try {
+      const b = el('button', { class: 'aw-x', type: 'button', title: 'إغلاق', 'aria-label': 'إغلاق' }, '✕');
+      b.onclick = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } hide(); };
+      node.insertBefore(b, node.firstChild);
+    } catch (e) {}
+    return node;
+  }
+  function show(node) { withClose(node); modal(''); document.getElementById('modalBox').appendChild(node); document.getElementById('modal').hidden = false; }
   function hide() { try { closeModal(); } catch (e) { const m = document.getElementById('modal'); if (m) m.hidden = true; } }
   function msg(node, text, kind) {
     const m = node.querySelector('.aw-msg');
@@ -575,10 +590,9 @@
     loadVersions();
     paintChrome();
     toast2(tab === 'register' ? 'الحساب اتعمل ✓' : 'أهلاً بيك 👋');
-    /* v143: أي رسومات/تنبيهات/مفضلة اتعملت قبل الدخول تترفع فورًا، وبعدها نسحب */
-    for (const k of BUCKETS) dirty[k] = 1;
-    try { await push(); } catch (e) {}
-    await pull(true);
+    /* v151: السحب الأول — بيعبّي خريطة النسخ من السيرفر، وبعدها بيرفع السجلات المحلية
+       اللي السيرفر ما يعرفهاش. الرفع قبل السحب كان بيبعت version:0 فالسيرفر يعتبرها تعارض. */
+    try { await pull(true); } catch (e) {}
     if (tab === 'register') {
       setTimeout(() => {
         openAccount(verifyMail === 'sent'
@@ -722,8 +736,9 @@
       const _st = window.setTool;
       window.setTool = function (t) {
         if (t && t !== 'select' && !ME) {
-          openAuth('login');
-          toast2('الرسم للمسجلين — سجّل دخول مجانًا');
+          /* v153: تنبيه صغير بدل نافذة كاملة — ونضيء زر الحساب */
+          toast2('الرسم للمسجلين — دوس 👤 فوق وسجّل دخول مجانًا');
+          try { const b = document.getElementById('acctBtn'); if (b) { b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 3000); } } catch (e) {}
           return;
         }
         return _st.apply(this, arguments);
@@ -742,6 +757,7 @@
     if (!ME && SMCC_ID.uid && onceReload('g')) { identity(''); location.reload(); return; }
     if (ME) identity(ME.id);
     migrateLegacy();
+    try { window.__smccPrefs && window.__smccPrefs(); } catch (e) {}
     try { mountChrome(); } catch (e) {}
     if (!ACCOUNTS) { paintChrome(); return; }
     installGates();
@@ -761,6 +777,7 @@
     paintChrome();
     if (ME) {
       await pull(false);
+      try { window.__smccPrefs && window.__smccPrefs(); } catch (e) {}
       if (q.get('verified')) { const m = await api('/auth/me'); if (m.ok) { ME = m.j.user; paintChrome(); } }
     }
   }

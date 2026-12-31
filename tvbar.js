@@ -3,6 +3,7 @@
    v145: المغناطيس اتشال من الشريط العائم (مكانه البار الجانبي بس)، والشريط نفسه بقى يتسحب بالصباع وبيتحفظ مكانه.
    شريط واحد فوق الشارت: خط اتجاه · فرشاة · مغناطيس · خط أفقي · شعاع · قناة موازية · شعاع أفقي · مستطيل · ⋯
    نفس ترتيب أيقونات تريدنج فيو في اللقطة اللي بعتها، والمغناطيس مفتاح جوه الشريط نفسه. */
+/* v150: زر إظهار/إخفاء للشريط في القائمة الجانبية (نفس مكان ⭐)، وسحب الشريط من أي حتة فيه — مش من المقبض بس. */
 /* v146: دفاعي — لو أي اعتمادية (TOOLS / SVG / setTool / Pane / S / store) لسه مجتش،
    بنستنى load وبعدها نعيد المحاولة، وأي سطر بيفشل ما يوقفش باقي الشريط. */
 (function () {
@@ -43,7 +44,8 @@
   const bar = document.createElement('div');
   bar.id = 'tvbar'; bar.dir = 'ltr'; bar.hidden = true;
   /* ترتيب الأيقونات زي تريدنج فيو: أول ٨ أدوات + ⋯ */
-  const BTNS = [['trend', 'خط اتجاه'], ['brush', 'فرشاة'], ['hline', 'خط أفقي'], ['ray', 'شعاع'], ['channel', 'قناة موازية'], ['hray', 'شعاع أفقي'], ['rect', 'مستطيل'], ['__more', 'كل الأدوات']];
+  /* v150: الفرشاة الحرة اتشالت من الشريط العائم بطلب المستخدم — لسه موجودة في قسم «خطوط» في القائمة الجانبية وفي ⋯ كل الأدوات. */
+  const BTNS = [['trend', 'خط اتجاه'], ['hline', 'خط أفقي'], ['ray', 'شعاع'], ['channel', 'قناة موازية'], ['hray', 'شعاع أفقي'], ['rect', 'مستطيل'], ['__more', 'كل الأدوات']];
   const gripHTML = '<span class="tvb-grip" title="اسحب الشريط لأي مكان" aria-label="مقبض سحب الشريط">⠿</span>';
   bar.innerHTML = gripHTML + BTNS.map(([k, t]) => `<button class="tvb" type="button" ${k[0] === '_' ? `id="tv${k.slice(2)}"` : `data-tool="${k}"`} title="${t}" aria-label="${t}"><svg viewBox="0 0 24 24">${IC[k[0] === '_' ? (k === '__mag' ? 'magnet' : 'more') : k]}</svg></button>`).join('');
   document.body.appendChild(bar);
@@ -53,13 +55,16 @@
      «magMode is not defined» اللي ظهر على الحي لما tvbar.js اشتغل قبل app.js. */
 
   /* ---- اختيار الأداة ---- */
+  /* v152: دالة واحدة للاختيار، بينداء من click ومن ضغطة اللمس (شوف dragInit) */
+  function pickTool(t) {
+    const p = S.act; if (p && p.rp && p.rp.state === 'pick') return;
+    if (S.tool === t) { setTool('select'); } else { setTool(t); }
+    paint();
+  }
   bar.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('.tvb[data-tool]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
-    const p = S.act; if (p && p.rp && p.rp.state === 'pick') return;
-    const t = b.dataset.tool;
-    if (S.tool === t) { setTool('select'); } else { setTool(t); }
-    paint();
+    pickTool(b.dataset.tool);
   });
   function paint() {
     bar.querySelectorAll('.tvb[data-tool]').forEach((b) => b.classList.toggle('on', S.tool === b.dataset.tool));
@@ -86,20 +91,23 @@
   more.querySelector('#tvmUndo').onclick = () => { more.hidden = true; S.act && S.act.undoRedo(-1); };
   more.querySelector('#tvmDel').onclick = () => { more.hidden = true; S.act && S.act.delSel(); };
   more.querySelector('#tvmFav').onclick = () => { more.hidden = true; const tg = document.getElementById('favTog'); if (tg) tg.click(); else toast('شريط المفضلة مش متاح'); };
-  bar.querySelector('#tvmore').onclick = (e) => {
-    e.preventDefault(); e.stopPropagation();
+  function toggleMore() {
     if (!more.hidden) { more.hidden = true; return; }
     const r = bar.getBoundingClientRect();
     more.hidden = false;
     const h = more.offsetHeight || 300, w = more.offsetWidth || 300;
     more.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, r.right - w)) + 'px';
     more.style.top = (r.bottom + 6 + h > window.innerHeight - 60 ? Math.max(60, r.top - h - 6) : r.bottom + 6) + 'px';
-  };
-  document.addEventListener('click', (e) => { if (!more.hidden && !more.contains(e.target) && !e.target.closest('#tvmorePanel')) more.hidden = true; }, true);
+  }
+  bar.querySelector('#tvmore').onclick = (e) => { e.preventDefault(); e.stopPropagation(); toggleMore(); };
+  /* v152: الضغط على زر ⋯ نفسه بيتساب لمعالجه (يفتح/يقفل) — قبل كده كان بيتقفل هنا وبعدين يتفتح تاني فما كانش بيقفل أبدًا */
+  document.addEventListener('click', (e) => { if (!more.hidden && !more.contains(e.target) && !e.target.closest('#tvmorePanel') && !(e.target.closest && e.target.closest('#tvmore'))) more.hidden = true; }, true);
 
   /* ---- المكان: فوق الشارت في البانل النشط + سحب حر (v145) ---- */
   let tpos = store.get('tvbarPos', null);
   if (tpos && !(isFinite(tpos.x) && isFinite(tpos.y))) tpos = null;
+  /* v150: حالة الإظهار/الإخفاء بتتحفظ (زي شريط المفضلة) */
+  let off = !!store.get('tvbarHide', 0);
   function clampPos(wrap) {
     if (!tpos) return;
     const W = wrap.clientWidth || 0, H = wrap.clientHeight || 0;
@@ -110,31 +118,31 @@
     const p = S && S.act; const wrap = p && p.el && p.el.querySelector('.wrap');
     if (!wrap) { bar.hidden = true; return; }
     if (bar.parentNode !== wrap) wrap.appendChild(bar);
+    if (off) { bar.hidden = true; return; }
     const W = wrap.clientWidth || 0;
     if (W < 160) { bar.hidden = true; return; }
     bar.hidden = false;
     if (tpos) { clampPos(wrap); bar.style.left = tpos.x + 'px'; bar.style.top = tpos.y + 'px'; bar.style.right = 'auto'; }
     else { bar.style.left = ''; bar.style.top = ''; bar.style.right = ''; }
   }
-  /* سحب الشريط بالصباع: من المقبض أو من أي فراغ فيه (مش من الأزرار) */
+  /* v150: سحب الشريط من أي حتة فيه (الأزرار والفراغ والمقبض).
+     لو الحركة أقل من ٦ بكسل تبقى ضغطة عادية (اختيار أداة)، ولو أكتر تبقى سحب وبنلغي الضغطة اللي بعدها. */
   (function dragInit() {
-    let dg = null;
+    let dg = null, sup = false;
     bar.addEventListener('pointerdown', (e) => {
-      const onBtn = e.target.closest && e.target.closest('button');
-      const onGrip = e.target.closest && e.target.closest('.tvb-grip');
-      if (onBtn && !onGrip) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       const wrap = bar.parentNode; if (!wrap) return;
       const wr = wrap.getBoundingClientRect(), r = bar.getBoundingClientRect();
-      dg = { dx: e.clientX - r.left, dy: e.clientY - r.top, wr, moved: false, id: e.pointerId };
-      try { bar.setPointerCapture(e.pointerId); } catch (er) {}
-      bar.classList.add('dragging');
-      e.preventDefault(); e.stopPropagation();
+      dg = { dx: e.clientX - r.left, dy: e.clientY - r.top, wr, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, btn: (e.target.closest && e.target.closest('.tvb')) || null };
+      /* v152: مفيش setPointerCapture هنا — الـcapture بيخلي هدف الـclick هو الشريط مش الزرار،
+         فكل أزرار الشريط بتموت (الباج اللي الفحص لقاه). الـcapture بقى في أول حركة بعد العتبة. */
     }, true);
     bar.addEventListener('pointermove', (e) => {
       if (!dg || e.pointerId !== dg.id) return;
+      if (!dg.moved && Math.hypot(e.clientX - dg.sx, e.clientY - dg.sy) < 10) return;
+      if (!dg.moved) { dg.moved = true; bar.classList.add('dragging'); try { bar.setPointerCapture(dg.id); } catch (er) {} }
       const wrap = bar.parentNode; if (!wrap) return;
       const x = e.clientX - dg.wr.left - dg.dx, y = e.clientY - dg.wr.top - dg.dy;
-      if (Math.hypot(x - (tpos ? tpos.x : 0), y - (tpos ? tpos.y : 0)) > 2) dg.moved = true;
       tpos = { x, y }; clampPos(wrap);
       bar.style.left = tpos.x + 'px'; bar.style.top = tpos.y + 'px'; bar.style.right = 'auto';
       e.preventDefault(); e.stopPropagation();
@@ -142,12 +150,18 @@
     const end = (e) => {
       if (!dg) return;
       bar.classList.remove('dragging');
-      if (dg.moved) { try { store.set('tvbarPos', tpos); } catch (er) {} }
+      const moved = dg.moved, btn = dg.btn;
+      if (moved) { try { store.set('tvbarPos', tpos); } catch (er) {} }
       dg = null;
       try { e.stopPropagation(); } catch (er) {}
+      /* v152: بنعتمد على click العادي للضغطة (بقى سليم بعد ما شيلنا الـcapture من pointerdown).
+         لو الحركة عدّت العتبة يبقى سحب — وبنلغي الـclick اللي بييجي بعده. */
+      if (moved) { sup = true; setTimeout(() => { sup = false; }, 150); }
     };
     bar.addEventListener('pointerup', end, true);
     bar.addEventListener('pointercancel', end, true);
+    /* بعد سحب حقيقي بنلغي ضغطة الزرار اللي بتيجي بعده (مش عايزين السحب يختار أداة) */
+    bar.addEventListener('click', (e) => { if (sup) { sup = false; e.preventDefault(); e.stopPropagation(); } }, true);
   })();
   try {
     const _act = Pane.prototype.setActive;
@@ -158,6 +172,42 @@
   window.addEventListener('resize', () => setTimeout(place, 60));
   window.addEventListener('orientationchange', () => setTimeout(place, 200));
   [200, 900, 2200].forEach((t) => setTimeout(place, t));
+
+  /* ---- v150: زر الإظهار/الإخفاء في القائمة الجانبية (زي #favTog بتاع المفضلة) ---- */
+  function syncTog() {
+    const tg = document.getElementById('tvTog'); if (!tg) return;
+    tg.classList.toggle('on', !off);
+    tg.title = off ? 'شريط أدوات الرسم مخفي — دوس لإظهاره' : 'شريط أدوات الرسم ظاهر — دوس لإخفائه';
+    tg.setAttribute('aria-pressed', off ? 'false' : 'true');
+  }
+  function setOff(v, quiet) {
+    off = !!v; try { store.set('tvbarHide', off ? 1 : 0); } catch (e) {}
+    if (off) { try { more.hidden = true; } catch (e) {} bar.classList.remove('dragging'); }
+    place(); syncTog();
+    if (!quiet) toast(off ? 'شريط الأدوات اتخفي — ترجّعه من الزر اللي تحت ⭐ في القائمة الجانبية' : 'شريط الأدوات رجع');
+  }
+  window._tvTogSync = syncTog;
+  window._tvSetOff = setOff;
+  {
+    const tl = document.getElementById('tools');
+    if (tl && !document.getElementById('tvTog')) {
+      const tg = document.createElement('button'); tg.id = 'tvTog'; tg.type = 'button';
+      tg.innerHTML = '<svg viewBox="0 0 24 24"><rect x="2.8" y="7.6" width="18.4" height="8.8" rx="2.6"/><circle cx="7.6" cy="12" r="1.05"/><circle cx="12" cy="12" r="1.05"/><circle cx="16.4" cy="12" r="1.05"/></svg>';
+      tg.onclick = (e) => { e.preventDefault(); e.stopPropagation(); setOff(!off); };
+      tl.appendChild(tg);
+      syncTog();
+      /* v152: مكانه تحت ⭐ بالظبط — ⭐ بتتحط بعدنا، فبنرتب نفسنا بعدها كل ما القائمة تتغير */
+      const placeTog = () => {
+        const n = document.getElementById('tools'); if (!n) return;
+        const me = document.getElementById('tvTog'); if (!me || me.parentNode !== n) return;
+        const fv = document.getElementById('favTog');
+        if (fv && fv.parentNode === n) { if (fv.nextSibling !== me) n.insertBefore(me, fv.nextSibling); }
+        else if (me !== n.lastElementChild) n.appendChild(me);
+      };
+      [0, 150, 500, 1200, 2500].forEach((t) => setTimeout(placeTog, t));
+      try { new MutationObserver(() => placeTog()).observe(tl, { childList: true }); } catch (e) {}
+    }
+  }
   place(); paint();
   }
 })();

@@ -112,23 +112,53 @@
     const yp = Y(lo + (poc + 0.5) * bh); if (yp != null) { ctx.strokeStyle = C.poc; ctx.lineWidth = 1.2; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(ps.w - maxW - 6, yp); ctx.lineTo(ps.w, yp); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = C.poc; ctx.font = '9px sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText('POC', ps.w - maxW - 8, yp - 1); }
   }
 
-  /* Library modal */
-  function openLib() {
-    const grp = { o: 'فوق الشارت', p: 'لوحات سفلية', v: 'على الشارت (حجم)' };
-    const rows = REG.map((r) => { const s = st(r.id), P = Object.assign({}, r.p, s.p), C = Object.assign({}, r.c, s.c);
-      const flds = Object.keys(r.p).map((k) => `<label class="lf">${r.lbl[k]}<input type="number" step="any" data-id="${r.id}" data-k="${k}" value="${P[k]}"></label>`).join('') + Object.keys(r.c).map((k) => `<label class="lf">${r.clbl[k]}<input type="color" data-id="${r.id}" data-c="${k}" value="${C[k]}"></label>`).join('');
-      return `<div class="lrow" data-grp="${r.grp}" data-name="${r.name.toLowerCase()} ${r.id}"><div class="lh"><label><input type="checkbox" data-on="${r.id}" ${s.on ? 'checked' : ''}> ${r.name}${r.approx ? ' <small class="bd">≈ تقريب</small>' : ''}${r.needsVol ? ' <small class="bd">📊 حجم</small>' : ''}</label><button class="tb" data-set="${r.id}">⚙</button></div><div class="ls" hidden>${flds}<button class="tb" data-reset="${r.id}">رجّع الافتراضي</button></div></div>`; }).join('');
-    modal(`<div class="mh"><b>مكتبة المؤشرات (${REG.length})</b><span style="flex:1"></span><button class="btn" id="libX">تم</button></div><div class="mb"><input class="in" id="libQ" placeholder="ابحث عن مؤشر..." style="margin-bottom:8px"><div id="libL">${rows}</div><div class="muted" style="margin-top:8px">كل المؤشرات بتتحسب جوه المتصفح من شموع الشارت. اللي عليه ≈ تقريب من عندي. 📊 محتاج حجم حقيقي (مش متاح للفوركس من Yahoo).</div></div>`, (box) => {
-      $('#libX', box).onclick = closeModal;
-      $('#libQ', box).oninput = (e) => { const q = e.target.value.trim().toLowerCase(); $$('.lrow', box).forEach((x) => (x.hidden = !!q && !x.dataset.name.includes(q))); };
-      $$('[data-on]', box).forEach((c) => (c.onchange = () => { st(c.dataset.on).on = c.checked; save(); refreshAllX(); }));
-      $$('[data-set]', box).forEach((b) => (b.onclick = () => { const t = b.closest('.lrow').querySelector('.ls'); t.hidden = !t.hidden; }));
-      $$('input[data-k]', box).forEach((i) => (i.onchange = () => { const v = parseFloat(i.value); if (!isFinite(v)) return; st(i.dataset.id).p[i.dataset.k] = v; save(); refreshAllX(); }));
-      $$('input[data-c]', box).forEach((i) => (i.oninput = () => { st(i.dataset.id).c[i.dataset.c] = i.value; save(); refreshAllX(); }));
-      $$('[data-reset]', box).forEach((b) => (b.onclick = () => { const id = b.dataset.reset; S.ind2[id] = { on: st(id).on, p: {}, c: {} }; save(); refreshAllX(); openLib(); }));
-    });
+  /* v154: مكتبة المؤشرات — بترسم جوه نافذة المؤشرات الموحّدة (تاب) */
+  const LGRP = { o: 'فوق الشارت', p: 'لوحات سفلية', v: 'على الشارت (حجم)' };
+  function libRows() {
+    return ['o', 'p', 'v'].map((g) => {
+      const items = REG.filter((r) => (r.grp || 'o') === g);
+      if (!items.length) return '';
+      return `<div class="lgh" data-g="${g}">${LGRP[g]} <span class="lgc">${items.length}</span></div>` + items.map((r) => {
+        const s = st(r.id), P = Object.assign({}, r.p, s.p), C = Object.assign({}, r.c, s.c);
+        const flds = Object.keys(r.p).map((k) => `<label class="lf">${r.lbl[k]}<input type="number" inputmode="decimal" step="any" data-id="${r.id}" data-k="${k}" value="${P[k]}"></label>`).join('')
+          + Object.keys(r.c).map((k) => `<label class="lf">${r.clbl[k]}<input type="color" data-id="${r.id}" data-c="${k}" value="${C[k]}"></label>`).join('');
+        return `<div class="lrow${s.on ? ' on' : ''}" data-name="${(r.name + ' ' + r.id).toLowerCase()}"><div class="lh"><button class="lsw${s.on ? ' on' : ''}" data-on="${r.id}" role="switch" aria-checked="${s.on ? 'true' : 'false'}"><i></i></button><span class="lnm">${r.name}${r.approx ? ' <small class="bd">≈ تقريب</small>' : ''}${r.needsVol ? ' <small class="bd">📊 حجم</small>' : ''}</span><button class="lgr${s.on ? '' : ' dim'}" data-set="${r.id}" aria-label="إعدادات ${r.name}">⚙</button></div><div class="ls" hidden>${flds}<button class="tb" data-reset="${r.id}">رجّع الافتراضي</button></div></div>`;
+      }).join('');
+    }).join('');
   }
-  window.openLib = openLib;
-  const btn = document.createElement('button'); btn.id = 'btnLib'; btn.className = 'tb'; btn.textContent = '📚 مكتبة'; const bi = $('#btnInd'); bi.parentNode.insertBefore(btn, bi.nextSibling); btn.onclick = openLib;
+  function renderLibInto(host) {
+    if (!host) return;
+    host.innerHTML = `<div class="libw"><input class="in libq" id="libQ" type="search" placeholder="ابحث: RSI، vwap، ict…" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="libn" id="libN"></div><div id="libL">${libRows()}</div><div class="muted libnote">كل المؤشرات بتتحسب جوه المتصفح. اللي عليه ≈ تقريب من عندي، و📊 محتاج حجم حقيقي (مش متاح للفوركس من Yahoo). الإعدادات بتفتح لما تشغّل المؤشر أو تدوس ⚙.</div></div>`;
+    const L = $('#libL', host), Q = $('#libQ', host), N = $('#libN', host);
+    const count = () => { N.textContent = `مفعّل ${REG.filter((r) => st(r.id).on).length} من ${REG.length}`; };
+    const filt = () => {
+      const q = Q.value.trim().toLowerCase(); let shown = 0;
+      $$('.lrow', L).forEach((x) => { const hit = !q || x.dataset.name.includes(q); x.hidden = !hit; if (hit) shown++; });
+      $$('.lgh', L).forEach((h) => { let n = 0; for (let e = h.nextElementSibling; e && !e.classList.contains('lgh'); e = e.nextElementSibling) if (e.classList.contains('lrow') && !e.hidden) n++; h.hidden = !n; });
+      let none = $('#libNone', host);
+      if (!shown) { if (!none) { none = document.createElement('div'); none.id = 'libNone'; none.className = 'muted'; none.style.padding = '10px 4px'; none.textContent = 'مفيش مؤشر بالاسم ده'; L.appendChild(none); } none.hidden = false; } else if (none) none.hidden = true;
+    };
+    Q.oninput = filt;
+    $$('[data-on]', L).forEach((b) => (b.onclick = () => {
+      const id = b.dataset.on, s = st(id), row = b.closest('.lrow');
+      s.on = !s.on; b.classList.toggle('on', s.on); b.setAttribute('aria-checked', s.on ? 'true' : 'false');
+      row.classList.toggle('on', s.on); row.querySelector('[data-set]').classList.toggle('dim', !s.on);
+      row.querySelector('.ls').hidden = !s.on;
+      save(); refreshAllX(); count();
+      if (s.on) setTimeout(() => { try { row.scrollIntoView({ block: 'nearest' }); } catch (e) {} }, 40);
+    }));
+    $$('[data-set]', L).forEach((b) => (b.onclick = () => {
+      const id = b.dataset.set, s = st(id), row = b.closest('.lrow'), t = row.querySelector('.ls');
+      if (!s.on) { s.on = true; row.classList.add('on'); row.querySelector('[data-on]').classList.add('on'); b.classList.remove('dim'); t.hidden = false; save(); refreshAllX(); count(); setTimeout(() => { try { row.scrollIntoView({ block: 'nearest' }); } catch (e) {} }, 40); return; }
+      t.hidden = !t.hidden;
+    }));
+    $$('input[data-k]', L).forEach((i) => (i.onchange = () => { const v = parseFloat(i.value); if (!isFinite(v)) return; st(i.dataset.id).p[i.dataset.k] = v; save(); refreshAllX(); }));
+    $$('input[data-c]', L).forEach((i) => (i.oninput = () => { st(i.dataset.id).c[i.dataset.c] = i.value; save(); refreshAllX(); }));
+    $$('[data-reset]', L).forEach((b) => (b.onclick = () => { const id = b.dataset.reset; S.ind2[id] = { on: st(id).on, p: {}, c: {} }; save(); refreshAllX(); renderLibInto(host); }));
+    count();
+  }
+  window.renderLibInto = renderLibInto;
+  window.openLib = () => { if (typeof openInd === 'function') openInd('l'); };
+  const btn = document.createElement('button'); btn.id = 'btnLib'; btn.className = 'tb'; btn.textContent = '📚 مكتبة'; const bi = $('#btnInd'); bi.parentNode.insertBefore(btn, bi.nextSibling); btn.onclick = () => window.openLib();
   S.panes.forEach((p) => { try { p.refreshX(); } catch (e) {} });
 })();

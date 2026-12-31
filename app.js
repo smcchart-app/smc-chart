@@ -140,6 +140,28 @@ class Pane {
     this.series = this.chart.addCandlestickSeries({ upColor: '#26a69a', downColor: '#ef5350', borderUpColor: '#26a69a', borderDownColor: '#ef5350', wickUpColor: '#26a69a', wickDownColor: '#ef5350', lastValueVisible: true, priceLineVisible: false });
     this.vol = this.chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false });
     this.chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    /* v153: بعد أي زوم أو تغيير نطاق بنعيد تثبيت مقياس الفوليوم — كان بينهار لعمود واحد */
+    try {
+      /* v154: مقياس الفوليوم بيتحسب من أعلى عمود في المدى الظاهر — مفيش انهيار مع الزوم أوت المتكرر */
+      try {
+        const self = this;
+        this.vol.applyOptions({ autoscaleInfoProvider: () => {
+          try {
+            const d = self.data || []; if (!d.length) return null;
+            const r = self.chart.timeScale().getVisibleLogicalRange();
+            let i0 = 0, i1 = d.length - 1;
+            if (r) { i0 = Math.max(0, Math.floor(r.from)); i1 = Math.min(d.length - 1, Math.ceil(r.to)); }
+            if (i1 < i0) return null;
+            let mx = 0; for (let i = i0; i <= i1; i++) { const v = d[i] ? d[i].volume : 0; if (v > mx) mx = v; }
+            if (!(mx > 0)) return null;
+            return { priceRange: { minValue: 0, maxValue: mx * 1.12 } };
+          } catch (e) { return null; }
+        } });
+      } catch (e) {}
+      const fixVol = () => { try { this.chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 }, autoScale: true }); } catch (e) {} };
+      this.chart.timeScale().subscribeVisibleLogicalRangeChange(fixVol);
+      this.chart.subscribeVisibleTimeRangeChange && this.chart.subscribeVisibleTimeRangeChange(fixVol);
+    } catch (e) {}
     this.chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: 0.18 } });
     this.chart.timeScale().subscribeVisibleLogicalRangeChange((r) => {
       this.syncSubs(r);
@@ -314,7 +336,7 @@ class Pane {
     const keepView = !!o.keepView;
     const tok = this._tok = (this._tok || 0) + 1;
     this.exitReplay(true); this.stopLive();
-    if (!keepView) this.head(true);
+    this.head(true);            /* v153: هيكل تحميل لحد ما الشموع توصل — مفيش قيم قديمة تتعرض */
     if (o.reloadDr) this.drawings = this.ldDr(this.sym);
     const view = o.view !== undefined ? o.view : (keepView ? this.captureView() : null);
     const ck = symKey(this.sym) + '|' + this.tf;
@@ -331,23 +353,34 @@ class Pane {
           toast('الشموع من ' + VEN[r.venue] + ' — ' + old + ' ملهاش تداول كفاية على ' + this.tf);
           refreshTop();
         }
-        /* v134: لو الفريم فاضي (مفيش تداول) على رمز مرمّز، نرفع الفريم تلقائيًا بدل شارت ميت */
+        /* v155: لو الفريم فاضي (مفيش تداول) بنسأل المستخدم قبل ما نحوّل — مفيش تحويل تلقائي */
+        this.thinTf = null;
         if (r && r.candles && r.candles.length && this.sym.k === 'c' && !this.rp) {
           const zr = (a) => a.slice(-200).filter((c) => !c.volume).length / Math.min(200, a.length);
           if (zr(r.candles) > 0.8) {
             const ord = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'], i0 = ord.indexOf(this.tf);
-            for (let k = i0 + 1; k < ord.length; k++) {
-              const r2 = await loadCandles(this.sym, ord[k]);
-              if (zr(r2.candles) < 0.5) { toast('مفيش تداول كفاية على ' + this.tf.toUpperCase() + ' لهذا الرمز — الشارت اتحول لـ ' + ord[k].toUpperCase()); this.tf = ord[k]; r = r2; saveCfg(); refreshTop(); break; }
+            let best = null;
+            for (let k = i0 + 1; k < ord.length; k++) { const r2 = await loadCandles(this.sym, ord[k]); if (zr(r2.candles) < 0.5) { best = { tf: ord[k], r: r2 }; break; } }
+            if (best) {
+              this.thinTf = this.tf;
+              const from = this.tf.toUpperCase(), to = best.tf.toUpperCase(), nm = symDisp(this.sym);
+              S.tfAsk = S.tfAsk || {};
+              if (!S.tfAsk[ck]) {
+                S.tfAsk[ck] = 1;
+                const pane = this;
+                setTimeout(() => { try { uiConfirm('فريم مفيش فيه تداول', 'مفيش تداول كفاية على ' + from + ' لـ ' + nm + '. تحوّل الشارت لـ ' + to + '؟', 'حوّل لـ ' + to, () => { pane.tf = best.tf; saveCfg(); pane.load(); refreshTop(); }); } catch (e) {} }, 350);
+              } else toast('تداول قليل على ' + from + ' لـ ' + nm);
             }
           }
         }
         _candleCache.set(ck, { t: Date.now(), r });
       }
       if (!r.candles.length) throw new Error('لا توجد بيانات');
+      clearBadSym(this.sym);
       this.applyData(r, view, keepView);
     } catch (e) {
       if (tok !== this._tok) return;
+      if (navigator.onLine !== false && this.sym.k === 'c' && !this.rp) markBadSym(this.sym);
       this.dead = true; this.raw = []; this.data = []; this.name = ''; this.cur = '';
       /* v140: رمز مش معروف خالص ← رسالة مفهومة بدل «الرمز غير متاح» */
       const _em = String((e && e.message) || '');
@@ -449,7 +482,7 @@ class Pane {
   }
   price(p) { S.last[symKey(this.sym)] = p; checkAlerts(symKey(this.sym), p); paperTick(); this.head(false); }
   async pollStock() { if (!this.alive) return; try { const r = await loadCandles(this.sym, this.tf); if (!this.alive) return; if (r.candles.length) { this.raw = r.candles; this.data = this.applyCtype(this.raw); this.series.setData(this.data); this.refreshAll(); this.price(this.raw[this.raw.length - 1].close); this.pollFail = 0; } else { this.pollFail = Date.now(); } } catch (e) { this.pollFail = Date.now(); } }
-  volPt(c) { const v = S.ind.c.vol; return { time: c.time, value: c.volume, color: hexA(c.close >= c.open ? v.up : v.dn, v.a) }; }
+  volPt(c) { const v = S.ind.c.vol; const vol = Math.max(0, Math.min(+c.volume || 0, 1e13)); return { time: c.time, value: vol, color: hexA(c.close >= c.open ? v.up : v.dn, v.a) }; }
 
   /* ---- indicators ---- */
   refreshInd() {
@@ -498,8 +531,14 @@ class Pane {
   head(loading, err) {
     if (!loading && !err && this.dead && this.errMsg) err = this.errMsg;
     const h = $('.phead', this.el), d = this.data, l = d[d.length - 1];
-    $('.ps', h).textContent = symDisp(this.sym) + (this.name ? ' · ' + this.name.slice(0, 22) : '');
-    { const x = venueOf(this.sym); $('.pt', h).textContent = this.tf.toUpperCase() + (this.sym.k === 's' ? ' · متأخر' : ' · ' + (x === 'binance' ? 'مباشر' : VEN[x] + ' مباشر')); }
+    /* v153: الرمز كامل دايماً — الاسم هو اللي بيتقصّر بـellipsis */
+    $('.ps', h).textContent = symDisp(this.sym);
+    { let pn = h.querySelector('.pn'); if (!pn) { pn = document.createElement('span'); pn.className = 'pn'; h.insertBefore(pn, h.querySelector('.ps').nextSibling); } pn.textContent = this.name ? ' · ' + this.name : ''; }
+    { const x = venueOf(this.sym); const rp = this.rp && this.rp.state === 'run';
+      $('.pt', h).textContent = this.tf.toUpperCase() + (rp
+        ? ' · إعادة · الشمعة ' + (this.rp.idx + 1) + '/' + (this.full ? this.full.length : '—')
+        : (this.sym.k === 's' ? ' · متأخر' : ' · ' + (x === 'binance' ? 'مباشر' : VEN[x] + ' مباشر')));
+      h.classList.toggle('rpmode', !!rp); }
     $('.o', h).innerHTML = err ? `<span class="dn">${err}</span>` : loading ? '<span>جاري التحميل...</span>' : l ? this.ohlc(l, d[d.length - 2]) : '';
   }
   ohlc(c, prev) {
@@ -539,13 +578,15 @@ class Pane {
     const st = $('#rpStep'); if (st) st.disabled = !(r && r.state === 'run' && r.idx < (this.full ? this.full.length - 1 : 0));
   }
   setRpSpd(v) { S.rpSpd = +v; try { store.set('rpSpd', S.rpSpd); } catch (e) {} const r = this.rp; if (r && r.playing) { this.pauseReplay(); this.playReplay(); } this.updRpBar(); }
-  startReplay() { this.exitReplay(true); this.rp = { state: 'pick' }; $('#replayBar').hidden = false; $('#replayMsg').textContent = 'اختار شمعة البداية من الشارت'; this.updRpBar(); }
+  /* v155: تحديث فوري لسطر الحالة تحت الرمز لما نبدأ/نقفّل الإعادة */
+  rpPing() { try { window.dispatchEvent(new Event('smcc:replay')); } catch (e) {} }
+  startReplay() { this.exitReplay(true); this.rp = { state: 'pick' }; this.rpPing(); $('#replayBar').hidden = false; $('#replayMsg').textContent = 'اختار شمعة البداية من الشارت'; this.updRpBar(); }
   beginReplay(idx) {
     this.stopLive(); this.full = this.data.slice(); this.rp = { state: 'run', idx, playing: false };
-    this.data = this.full.slice(0, idx + 1); this.series.setData(this.data); this.refreshAll();
+    this.data = this.full.slice(0, idx + 1); this.series.setData(this.data); this.refreshAll(); this.head(false);
     $('#replayMsg').textContent = 'الشمعة ' + (idx + 1) + ' من ' + this.full.length;
     const n = this.data.length; this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 100), to: n + 10 });
-    this.updRpBar();
+    this.updRpBar(); this.rpPing();
   }
   stepReplay() {
     const r = this.rp; if (!r || r.state !== 'run') return;
@@ -554,7 +595,7 @@ class Pane {
     this.refreshInd(); this.runSMC(); this.sig = null; this.price(c.close);
     $('#replayMsg').textContent = 'الشمعة ' + (r.idx + 1) + ' من ' + this.full.length;
     const rg = this.chart.timeScale().getVisibleLogicalRange(); if (rg && rg.to < this.data.length + 2) this.chart.timeScale().scrollToPosition(8, false);
-    this.updRpBar();
+    this.updRpBar(); this.rpPing();
   }
   /* خطوة لورا: نشيل آخر شمعة ظاهرة */
   stepBack() {
@@ -562,17 +603,19 @@ class Pane {
     if (r.idx <= 1) { toast('مفيش شموع قبل كده'); return; }
     this.pauseReplay(); r.idx--;
     this.data = this.full.slice(0, r.idx + 1); this.series.setData(this.data); if (S.ind.vol) this.vol.setData(this.data.map((x) => this.volPt(x)));
-    this.refreshAll();
+    this.refreshAll(); this.head(false);
     $('#replayMsg').textContent = 'الشمعة ' + (r.idx + 1) + ' من ' + this.full.length;
-    this.updRpBar();
+    this.updRpBar(); this.rpPing();
   }
   playReplay() { const r = this.rp; if (!r || r.state !== 'run') return; if (r.playing) return this.pauseReplay(); r.playing = true; this.updRpBar(); r.t = setInterval(() => this.stepReplay(), this.rpRate()); }
   pauseReplay() { const r = this.rp; if (!r) return; clearInterval(r.t); r.playing = false; this.updRpBar(); }
   /* القفل: قافل على الإعادة — الضغط بيفتح ويرجع للوضع المباشر */
   toggleLock() { if (!this.rp) return; const was = this.rp.state === 'run'; this.exitReplay(false); if (!was) this.startLive(); toast('رجعنا للوضع المباشر'); }
   exitReplay(silent) {
+    try { if (this.rp) this.head(false); } catch (e) {}
     if (!this.rp) return; this.pauseReplay(); const was = this.rp.state === 'run'; this.rp = null; $('#replayBar').hidden = true;
     if (was && this.full) { this.data = this.full; this.full = null; this.series.setData(this.data); this.refreshAll(); if (!silent) { this.startLive(); } }
+    this.rpPing();
   }
 
   /* ---- drawings ---- */
@@ -596,7 +639,12 @@ class Pane {
     const j = JSON.stringify(this.drawings); if (!this.hist) { this.hist = []; this.hi = -1; }
     if (this.hist[this.hi] !== j) { this.hist = this.hist.slice(0, this.hi + 1); this.hist.push(j); if (this.hist.length > 60) this.hist.shift(); this.hi = this.hist.length - 1; }
   }
-  undoRedo(dir) { if (!this.hist) return; const n = this.hi + dir; if (n < 0 || n >= this.hist.length) return; this.hi = n; this.drawings = JSON.parse(this.hist[n]); this.sel = null; this.moveMode = false; store.set('dr:' + symKey(this.sym), this.drawings); this.sig = null; syncSel(); }
+  undoRedo(dir) {
+    if (!this.hist) return; const n = this.hi + dir; if (n < 0 || n >= this.hist.length) return;
+    this.hi = n; this.drawings = JSON.parse(this.hist[n]); this.sel = null; this.moveMode = false;
+    this.untomb(this.drawings);                    /* v153: الرسمة اللي رجعت ما تفضلش معلّمة كمحذوفة */
+    store.set('dr:' + symKey(this.sym), this.drawings); this.sig = null; syncSel();
+  }
   dupSel() { const d = this.sel; if (!d) return; const iv = this.ivl() * 3, c = JSON.parse(JSON.stringify(d)); c.id = uid(); c.locked = false; c.pts = c.pts.map((q) => ({ t: q.t + iv, p: q.p })); this.drawings.push(c); this.sel = c; this.saveDr(); this.sig = null; syncSel(); }
   /* v108: عرض القناة المتوازية بالسعر (cw). الرسومات القديمة اللي فيها نقطة تالتة بتتحول تلقائيًا. */
   chanW(d) {
@@ -724,14 +772,16 @@ class Pane {
     if (d.type === 'trend' || d.type === 'ray') { const r = d.type === 'ray' ? d.exr !== false : !!d.exr, l = !!d.exl; const e = r ? ext(a, b) : b, st = l ? ext(b, a) : a; return [[st.x, st.y, e.x, e.y]]; }
     if (d.type === 'arrow') return [[a.x, a.y, b.x, b.y]];
     if (d.type === 'channel') { const dx = b.x - a.x, off = Math.abs(dx) < 1e-6 ? 0 : c.y - (a.y + (b.y - a.y) * (c.x - a.x) / dx); return [[a.x, a.y, b.x, b.y], [a.x, a.y + off, b.x, b.y + off]]; }
-    /* v148: الشوكة = خط أساسي (١→٢) + ضلع موازي بإزاحة النقطة ٣ عن النقطة ٢ (منطق القناة) */
+    /* v149: شوكة أندروز = ٣ خطوط بنفس الميل:
+       ١) الوسيط من النقطة ١ عبر منتصف (٢،٣) ويمتد لليمين
+       ٢) موازي يمرّ بالنقطة ٢
+       ٣) موازي يمرّ بالنقطة ٣ */
     if (d.type === 'fork') {
-      const base0 = [a.x, a.y, ext(a, b).x, ext(a, b).y];
-      if (!c) return [base0];
-      const vx = c.x - b.x, vy = c.y - b.y;
-      if (Math.abs(vx) < 0.01 && Math.abs(vy) < 0.01) return [base0];
-      const a2 = { x: a.x + vx, y: a.y + vy }, b2 = { x: b.x + vx, y: b.y + vy }, e1 = ext(a2, b2);
-      return [base0, [a2.x, a2.y, e1.x, e1.y]];
+      if (!c) { const e0 = ext(a, b); return [[a.x, a.y, e0.x, e0.y]]; }
+      const m = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2 };
+      const vx = m.x - a.x, vy = m.y - a.y;
+      const em = ext(a, m), e2 = ext(b, { x: b.x + vx, y: b.y + vy }), e3 = ext(c, { x: c.x + vx, y: c.y + vy });
+      return [[a.x, a.y, em.x, em.y], [b.x, b.y, e2.x, e2.y], [c.x, c.y, e3.x, e3.y]];
     }
     return [];
   }
@@ -966,13 +1016,22 @@ class Pane {
     store.set(k, a.slice(-500));
   }
   clearAll() {
-    if (!this.drawings.length) return;
-    const p = this, n = this.drawings.length;
+    if (!this.drawings.length) { toast('مفيش رسومات على الرمز ده'); return; }
+    const p = this, n = this.drawings.length, backup = this.drawings.slice();
     uiConfirm('مسح كل الرسومات', `هتمسح ${n} رسمة على ${this.sym.s}. لو غلطت ارجع بـ↶ تراجع.`, 'امسح الكل', () => {
       p.drawings.forEach((d) => p.tomb(d));
       p.drawings = []; p.sel = null; p.moveMode = false; p.saveDr(); p.sig = null; try { syncSel(); } catch (e) {}
-      toast('اتمسحت الرسومات');
+      p._cleared = backup;
+      toast('اتمسحت ' + n + ' رسمة — تراجع بـ↶');
     });
+  }
+  /* v153: التراجع بيرجّع الرسومات وكمان بيشيل الـtombstone بتاعتها عشان المزامنة ما تمسحهاش تاني */
+  untomb(list) {
+    try {
+      const k = '_drt:' + symKey(this.sym), ids = new Set((list || []).map((d) => String(d && d.id)));
+      const left = (store.get(k, []) || []).filter((t) => !ids.has(String(t && t.id)));
+      store.set(k, left);
+    } catch (e) {}
   }
 
   /* ---- render loop ---- */
@@ -1082,11 +1141,6 @@ class Pane {
     else if (this.isLineT(d.type)) {
       const L = this.lines(d, P, W); ctx.beginPath(); L.forEach((q) => { ctx.moveTo(q[0], q[1]); ctx.lineTo(q[2], q[3]); }); ctx.stroke();
       if (d.type === 'channel') { ctx.globalAlpha = d.fa == null ? 0.1 : d.fa; ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]); ctx.lineTo(L[0][2], L[0][3]); ctx.lineTo(L[1][2], L[1][3]); ctx.lineTo(L[1][0], L[1][1]); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; if (d.mid !== false) { ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo((L[0][0] + L[1][0]) / 2, (L[0][1] + L[1][1]) / 2); ctx.lineTo((L[0][2] + L[1][2]) / 2, (L[0][3] + L[1][3]) / 2); ctx.stroke(); ctx.setLineDash([]); } }
-      if (d.type === 'fork' && P[2]) {
-        const vx = P[2].x - b.x, vy = P[2].y - b.y;
-        ctx.save(); ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.strokeStyle = hexA(base, .8);
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + vx, a.y + vy); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + vx, b.y + vy); ctx.stroke(); ctx.restore();
-      }
       if (d.type === 'arrow') { const ang = Math.atan2(b.y - a.y, b.x - a.x); ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - 14 * Math.cos(ang - 0.4), b.y - 14 * Math.sin(ang - 0.4)); ctx.lineTo(b.x - 14 * Math.cos(ang + 0.4), b.y - 14 * Math.sin(ang + 0.4)); ctx.closePath(); ctx.fill(); }
       handles();
     }
@@ -1185,6 +1239,23 @@ function plainText(ctx, t, x, y, col, al = 'center') {
 function segDist(px, py, x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy; let t = l ? ((px - x1) * dx + (py - y1) * dy) / l : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy)); }
 
 /* ---------------- app wiring ---------------- */
+/* v153: الإعدادات بتتقري من الستور بعد ما الهوية تتحدد (المفاتيح بقت مربوطة بالحساب من v148) */
+window.__smccPrefs = function () {
+  try {
+    S.magnet = store.get('magnet', S.magnet);
+    S.color = store.get('color', S.color);
+    S.ind = store.get('ind', S.ind);
+    S.smc = store.get('smc', S.smc);
+    S.watch = store.get('watch', S.watch);
+    S.alerts = store.get('alerts', S.alerts);
+    S.paper = store.get('paper', S.paper);
+    S.hideDr = !!store.get('hideDr', S.hideDr);
+    const mg = document.getElementById('sbMag');
+    if (mg) { const m = magMode(); mg.classList.toggle('on', m !== 'off'); mg.classList.toggle('magweak', m === 'weak'); mg.title = 'المغناطيس: ' + MAG_LBL[m] + ' (دوس تبدّل)'; }
+    S.panes.forEach((p) => { try { p.refreshInd(); } catch (e) {} try { p.runSMC(); } catch (e) {} p.sig = null; });
+    try { renderWatch(); } catch (e) {}
+  } catch (e) {}
+};
 function saveCfg() { store.set('cfg', S.panes.map((p) => ({ sym: p.sym, tf: p.tf })).concat(S.cfg.slice(S.panes.length))); S.cfg = store.get('cfg', S.cfg); }
 function endTool() { setTool('select'); }
 function setTool(t) { S.tool = t; updateHint(); $$('#tools [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === t)); S.panes.forEach((p) => { p.draft = null; p.cur = null; p.curSet = false; p.sig = null; }); }
@@ -1208,7 +1279,9 @@ function buildTools() {
   const paintMg = () => { const m = magMode(); mg.title = 'المغناطيس: ' + MAG_LBL[m] + ' (دوس تبدّل)'; mg.classList.toggle('on', m !== 'off'); mg.classList.toggle('magweak', m === 'weak'); };
   paintMg(); mg.onclick = () => { magCycle(); paintMg(); }; n.appendChild(mg);
   const ci = document.createElement('input'); ci.type = 'color'; ci.id = 'colorIn'; ci.value = S.color; ci.title = 'لون الرسم'; ci.oninput = () => { S.color = ci.value; store.set('color', S.color); const p = S.act; if (p && p.sel) { p.sel.color = ci.value; p.saveDr(); p.sig = null; } }; n.appendChild(ci);
-  [['undo', 'تراجع (Ctrl+Z)', () => S.act && S.act.undoRedo(-1)], ['redo', 'إعادة (Ctrl+Y)', () => S.act && S.act.undoRedo(1)], ['eye', 'إخفاء/إظهار كل الرسومات', (b) => { S.hideDr = !S.hideDr; b.classList.toggle('on', S.hideDr); S.panes.forEach((q) => (q.sig = null)); }]].forEach(([k, t, f]) => { const b = document.createElement('button'); b.title = t; b.innerHTML = `<svg viewBox="0 0 24 24">${SVG[k]}</svg>`; b.onclick = () => f(b); n.appendChild(b); });
+  [['undo', 'تراجع (Ctrl+Z)', () => { const p = S.act; if (!p) return; const before = p.drawings.length; p.undoRedo(-1); toast(p.drawings.length !== before || p.hist && p.hi >= 0 ? 'تراجع ✓' : 'مفيش حاجة تتراجع'); }],
+   ['redo', 'إعادة (Ctrl+Y)', () => { const p = S.act; if (!p) return; const before = p.drawings.length; p.undoRedo(1); toast(p.drawings.length !== before ? 'إعادة ✓' : 'مفيش حاجة تتكرر'); }],
+   ['eye', 'إخفاء/إظهار الرسومات (مناطق SMC والمؤشرات بتفضل ظاهرة)', (b) => { S.hideDr = !S.hideDr; try { store.set('hideDr', S.hideDr); } catch (e) {} b.classList.toggle('on', S.hideDr); S.panes.forEach((q) => (q.sig = null)); toast(S.hideDr ? 'الرسومات مخفية — مناطق SMC والمؤشرات لسه ظاهرة' : 'الرسومات ظاهرة تاني'); }]].forEach(([k, t, f]) => { const b = document.createElement('button'); b.title = t; b.innerHTML = `<svg viewBox="0 0 24 24">${SVG[k]}</svg>`; b.onclick = () => f(b); n.appendChild(b); });
   const del = document.createElement('button'); del.id = 'delBtn'; del.title = 'حذف المحدد (Delete)'; del.innerHTML = `<svg viewBox="0 0 24 24">${SVG.trash}</svg>`; del.style.opacity = 0.4; del.onclick = () => S.act && S.act.delSel(); n.appendChild(del);
   const clr = document.createElement('button'); clr.title = 'مسح كل الرسومات'; clr.textContent = '✕'; clr.style.color = '#ef5350'; clr.onclick = () => S.act && S.act.clearAll(); n.appendChild(clr);
   /* v82: «مسح الكل» في الشريط الجانبي (طلب المستخدم) — أيقونة + ليبل، بتأكيد قبل التنفيذ */
@@ -1232,7 +1305,7 @@ function buildTfs() {
 }
 function refreshTop() {
   const p = S.act; if (!p) return;
-  { const sl = $('#symLabel'); const sd = symDisp(p.sym); sl.textContent = sd; sl.classList.toggle('lg', sd.length > 7); } { const vt = $('#venTag'); if (vt) { const vx = venueOf(p.sym); const sh = vx === 'binance' || vx === 'yahoo' ? '' : (VEN_SHORT[vx] || ''); vt.textContent = sh; vt.hidden = !sh; vt.title = sh ? 'البيانات من ' + VEN[vx] : ''; } }
+  { const sl = $('#symLabel'); const sd = symDisp(p.sym); sl.textContent = sd; sl.classList.toggle('lg', sd.length > 7); const _sb = $('#btnSym'); if (_sb) _sb.classList.toggle('long', sd.length > 10); } { const vt = $('#venTag'); if (vt) { const vx = venueOf(p.sym); const sh = vx === 'binance' || vx === 'yahoo' ? '' : (VEN_SHORT[vx] || ''); vt.textContent = sh; vt.hidden = !sh; vt.title = sh ? 'البيانات من ' + VEN[vx] : ''; } }
   { const tb = $('#tfBtn'); if (tb) tb.textContent = p.tf + ' \u25be'; const tm = $('#tfMenu'); if (tm) $$('#tfMenu button').forEach((x) => x.classList.toggle('on', x.dataset.tf === p.tf)); }
   $$('#layouts .tb').forEach((b) => b.classList.toggle('on', +b.dataset.l === S.layout)); $('#btnSMC').classList.toggle('on', S.smc.on);
   $$('.wrow').forEach((r) => r.classList.toggle('cur', r.dataset.k === symKey(p.sym)));
@@ -1273,6 +1346,12 @@ const STOCKS = [['AAPL', 'Apple'], ['MSFT', 'Microsoft'], ['GOOGL', 'Alphabet'],
   ['IWM', 'iShares Russell 2000 ETF'], ['DIA', 'SPDR Dow Jones ETF'], ['GLD', 'SPDR Gold Shares ETF'],
   ['SLV', 'iShares Silver ETF'], ['TLT', 'iShares 20y Treasury ETF'], ['USO', 'United States Oil ETF']];
 let universe = null;
+/* v155: الرموز اللي فشل تحميل بياناتها بنعلّمها في البحث بدل ما المستخدم يختارها ويقع في شارت ميت */
+let _badSym = null;
+function badMap() { if (_badSym) return _badSym; try { _badSym = store.get('badSym', {}) || {}; } catch (e) { _badSym = {}; } return _badSym; }
+function markBadSym(sym) { try { const m = badMap(), k = symKey(sym), e = m[k] || {}; const n = (e.n || 0) + 1; if (n < 2) { m[k] = { t: e.t || Date.now(), n: n }; store.set('badSym', m); return; } m[k] = { t: Date.now(), n: n }; store.set('badSym', m); } catch (e) {} }
+function clearBadSym(sym) { try { const m = badMap(), k = symKey(sym); if (m[k]) { delete m[k]; store.set('badSym', m); } } catch (e) {} }
+function isBadSym(sym) { try { const m = badMap(), k = symKey(sym), e = m[k]; if (!e) return false; const t = e.t || e; if (Date.now() - t > 14 * 86400000) { delete m[k]; store.set('badSym', m); return false; } return (e.n || 1) >= 2; } catch (e) { return false; } }
 async function loadUniverse() {
   if (universe) return universe;
   try { const a = await binGet('/api/v3/ticker/price'); universe = a.map((x) => x.symbol).filter((s) => /(USDT|USDC|FDUSD|BTC|ETH|BNB|EUR|TRY|BRL|TUSD)$/.test(s) && !/(UP|DOWN|BULL|BEAR)(USDT)$/.test(s)); universe.sort((a, b) => (b.endsWith('USDT') - a.endsWith('USDT')) || a.localeCompare(b)); } catch (e) { universe = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT']; toast('تعذر تحميل كل العملات، عرض مختصر'); }
@@ -1285,7 +1364,7 @@ async function openSearch(onPick) {
     const pick = (sym) => { closeModal(); (onPick || ((s) => S.act.setSymbol(s)))(sym); };
     const box = () => $('#ql');
     let uni = [], ys = [], ysQ = '', ysFor = '', db = null;
-    const row = (a, b, sym, tag) => { const r = document.createElement('div'); r.className = 'srow'; r.innerHTML = `<span><b>${a}</b> <small>${b}</small></span>${tag ? `<em class="vtag">${tag}</em>` : ''}`; r.onclick = () => pick(sym); box().appendChild(r); };
+    const row = (a, b, sym, tag) => { const bad = isBadSym(sym); const r = document.createElement('div'); r.className = 'srow' + (bad ? ' bad' : ''); r.innerHTML = `<span><b>${a}</b> <small>${b}</small></span>${bad ? '<em class="vtag warn">⚠ مفيش بيانات</em>' : ''}${tag ? `<em class="vtag">${tag}</em>` : ''}`; r.onclick = () => pick(sym); box().appendChild(r); };
     /* v133: الذهب على Binance = PAXG / XAUT. GC=F و XAUUSD=X من Yahoo (متأخر) كخيار تاني */
     const GOLD = [['PAXGUSDT', 'ذهب PAXG · Binance', { k: 'c', s: 'PAXGUSDT' }], ['XAUTUSDT', 'ذهب XAUT · Binance', { k: 'c', s: 'XAUTUSDT' }], ['GC=F', 'ذهب COMEX · Yahoo (متأخر)', { k: 's', s: 'GC=F' }], ['XAUUSD=X', 'ذهب فوري · Yahoo (متأخر)', { k: 's', s: 'XAUUSD=X' }]];
     /* v133: أسهم وصناديق مرمّزة — Binance بيستخدم لاحقة B (AAPLB, TSLAB, SPYB)،
@@ -1297,7 +1376,7 @@ async function openSearch(onPick) {
     const draw = () => {
       const raw = q.value.trim(), t = raw.toUpperCase(), L = box(); L.innerHTML = '';
       const seen = new Set(); const rows = [];
-      const add = (a, b, sym, tag, pri) => { const k = symKey(sym); if (seen.has(k)) return; seen.add(k); rows.push({ a, b, sym, tag, pri: pri || 0 }); };
+      const add = (a, b, sym, tag, pri) => { const k = symKey(sym); if (seen.has(k)) return; if (!t && isBadSym(sym)) return; seen.add(k); rows.push({ a, b, sym, tag, pri: pri || 0, bad: isBadSym(sym) }); };
       const AL = aliasRows(raw);
       AL.forEach((x) => add(x.disp, x.label, x.sym, x.tag, 1));
       if (!t || /ذهب|دهب|GOLD|XAU/.test(t)) GOLD.forEach(([a, b, sym]) => add(a, b, sym));
@@ -1308,7 +1387,18 @@ async function openSearch(onPick) {
       if (t && /^[A-Z0-9.\-^=]{1,20}$/.test(t) && !AL.some((x) => symNorm(x.disp) === symNorm(t) || symNorm(x.disp).replace(/[\/\-_.]/g, '') === symNorm(t)) && !uni.find((e) => e[2] === t) && !STOCKS.find(([s]) => s === t) && !ys.find((x) => x.symbol === t)) add(t, 'افتح من Yahoo', { k: 's', s: t });
       /* v140: الاسم اللي المستخدم كتبه بالحرف (GC=F / AAPL / BTCUSDT) يظهر الأول */
       const tt = symNorm(t);
-      const rk = (r) => (symNorm(r.a) === tt ? (r.pri ? 0 : 1) : 2);
+      /* v153: الترتيب — رمز مطابق قابل للتداول عندنا الأول، وبعده الكريبتو، وبعده الأسهم،
+         وأدوات Yahoo (زي ETH أو عقود الذهب) في الآخر عشان ما تسبقش ETHUSDT */
+      const isY = (r) => r.sym.k === 's' && !STOCKS.find(([ss]) => ss === r.sym.s);
+      const rk = (r) => {
+        const exact = symNorm(r.a) === tt;
+        if (r.bad) return 9;
+        if (r.sym.k === 'c' && r.sym.s === tt + 'USDT') return 0;   /* ETH → ETHUSDT الأول */
+        if (exact && !isY(r)) return 1;
+        if (r.sym.k === 'c' && /USDT$/.test(r.sym.s)) return exact ? 1 : 2;
+        if (!isY(r)) return 3;
+        return exact ? 4 : 5;
+      };
       rows.sort((x, y) => rk(x) - rk(y));
       rows.forEach((r) => row(r.a, r.b, r.sym, r.tag));
       if (!L.children.length) L.innerHTML = '<div class="muted">الرمز غير معروف — جرّب XAUUSD أو US100 أو اكتب اسم المعدن بالعربي (ذهب، فضة، نفط)</div>';
@@ -1328,7 +1418,7 @@ async function openSearch(onPick) {
     if (all && all.length) { uni = all; draw(); }
   });
 }
-function openInd() {
+function openInd(tab) {
   const I = S.ind, M = S.smc, C = I.c;
   const N = (label, key, min, max, step) => ({ t: 'n', label, key, min, max, step }), K = (label, key) => ({ t: 'c', label, key }), WD = N('سمك الخط', 'w', 0.5, 6, 0.5);
   const maF = [{ t: 's', label: 'النوع', key: 'type', opts: [['ema', 'EMA'], ['sma', 'SMA']] }, N('الفترة', 'len', 2, 500, 1), K('اللون', 'color'), WD];
@@ -1354,22 +1444,29 @@ function openInd() {
     if (f.t === 's') return `<div class="tg"><span>${f.label}</span><select id="${id}" data-x="${x.id}" data-k="${f.key}" data-t="s">${f.opts.map(([a, b]) => `<option value="${a}" ${a === v ? 'selected' : ''}>${b}</option>`).join('')}</select></div>`;
     return `<div class="tg"><label><input type="checkbox" id="${id}" data-x="${x.id}" data-k="${f.key}" data-t="b" ${v ? 'checked' : ''}> ${f.label}</label></div>`; };
   const html = SC.map((x) => `<div class="ind" data-id="${x.id}"><div class="tg ih"><label><input type="checkbox" data-on="${x.id}" ${x.on() ? 'checked' : ''}> <b>${x.name}</b></label><button class="tb" data-gear="${x.id}">⚙ إعدادات</button></div><div class="setp" id="sp_${x.id}" hidden>${x.f.map((f) => fld(x, f)).join('')}<div class="tg"><button class="tb" data-reset="${x.id}">↺ رجّع الافتراضي</button></div></div></div>`).join('');
-  modal(`<div class="mh"><b>المؤشرات وإعداداتها</b><span style="flex:1"></span><button class="tb" id="resetAll">↺ كل الافتراضي</button><button class="btn" id="mc">تم</button></div><div class="mb">${html}</div>`, (bx) => {
+  /* v154: نافذة واحدة للمؤشرات — تاب الأساسية + تاب المكتبة (٦٤ مؤشر) */
+  const libN = (window.IND2 && IND2.REG) ? IND2.REG.length : 0;
+  modal(`<div class="mh"><b>المؤشرات</b><span style="flex:1"></span><button class="btn" id="mc">تم</button></div><div class="libtabs"><button class="ltt on" data-t="c">ƒx الأساسية (${SC.length})</button><button class="ltt" data-t="l">📚 المكتبة (${libN})</button></div><div class="mb"><div id="libC"><div style="padding:4px 2px 8px"><button class="tb" id="resetAll">↺ كل الافتراضي</button></div>${html}</div><div id="libL" hidden></div></div>`, (bx) => {
+    const cbox = $('#libC', bx), lbox = $('#libL', bx);
+    let libBuilt = false;
     const by = (id) => SC.find((x) => x.id === id);
     const done = () => { saveInd(); saveSmc(); S.panes.forEach((p) => { p.refreshInd(); p.sig = null; }); refreshTop(); };
-    bx.addEventListener('change', (e) => {
+    cbox.addEventListener('change', (e) => {
       const t = e.target;
       if (t.dataset.on) { by(t.dataset.on).set(t.checked); done(); return; }
       if (t.dataset.x) { const x = by(t.dataset.x), o = x.get(), ty = t.dataset.t; o[t.dataset.k] = ty === 'n' ? (isFinite(+t.value) && t.value !== '' ? +t.value : x.def[t.dataset.k]) : ty === 'b' ? t.checked : t.value; if (ty === 'n') { const f = x.f.find((q) => q.key === t.dataset.k); o[t.dataset.k] = Math.min(f.max, Math.max(f.min, o[t.dataset.k])); t.value = o[t.dataset.k]; } done(); }
     });
-    bx.addEventListener('input', (e) => { const t = e.target; if (t.dataset.t === 'c') { by(t.dataset.x).get()[t.dataset.k] = t.value; done(); } });
+    cbox.addEventListener('input', (e) => { const t = e.target; if (t.dataset.t === 'c') { by(t.dataset.x).get()[t.dataset.k] = t.value; done(); } });
     const reset = (x) => { const o = x.get(); Object.keys(x.def).forEach((k) => { o[k] = x.def[k]; }); const sp = $('#sp_' + x.id, bx); sp.innerHTML = x.f.map((f) => fld(x, f)).join('') + `<div class="tg"><button class="tb" data-reset="${x.id}">↺ رجّع الافتراضي</button></div>`; };
-    bx.addEventListener('click', (e) => {
+    cbox.addEventListener('click', (e) => {
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.gear) { const sp = $('#sp_' + t.dataset.gear, bx); sp.hidden = !sp.hidden; }
       if (t.dataset.reset) { reset(by(t.dataset.reset)); done(); toast('رجعت الإعدادات الافتراضية'); }
     });
-    $('#resetAll').onclick = () => { uiConfirm('إعدادات المؤشرات', 'رجّع كل إعدادات المؤشرات للافتراضي؟', 'رجّع', () => { SC.forEach(reset); done(); toast('رجعت كل الإعدادات الافتراضية'); }); };
+    const goTab = (t) => { const isL = t === 'l'; $$('.ltt', bx).forEach((b) => b.classList.toggle('on', b.dataset.t === t)); cbox.hidden = isL; lbox.hidden = !isL; if (isL && !libBuilt) { libBuilt = true; try { window.renderLibInto(lbox); } catch (err) { lbox.textContent = 'مكتبة المؤشرات مش متاحة'; } } };
+    $$('.ltt', bx).forEach((b) => (b.onclick = () => goTab(b.dataset.t)));
+    if (tab === 'l') goTab('l');
+    $('#resetAll').onclick = () => { uiConfirm('إعدادات المؤشرات', 'رجّع كل إعدادات المؤشرات الأساسية للافتراضي؟', 'رجّع', () => { SC.forEach(reset); done(); toast('رجعت كل الإعدادات الافتراضية'); }); };
     $('#mc').onclick = closeModal;
   });
 }
@@ -1387,7 +1484,7 @@ function renderWatch() {
     const chTxt = (typeof ch === 'number' && isFinite(ch)) ? (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%' : '—';
     let oldTag = '';
     if (s.k === 's' && S.lastT && S.lastT[symKey(s)]) { const dt = new Date(S.lastT[symKey(s)]); if (dt.toDateString() !== new Date().toDateString()) oldTag = `<div class="old" title="آخر بيانات ${dt.toLocaleDateString('en-GB')}">· ${dt.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })}</div>`; }
-    const pxTxt = px > 0 ? fmtP(px) : (s.k === 's' ? '<span class="muted" title="السعر بييجي من مصدر متأخر (Yahoo)">متأخر</span>' : '...');
+    const pxTxt = px > 0 ? fmtP(px) : (s.k === 's' ? '<span class="late" title="سعر متأخر من Yahoo — مفيش تحديث لحظي">متأخر</span>' : '...');
     r.innerHTML = `<span class="nm">${s.s}</span><span class="pr">${pxTxt}<div class="ch ${(typeof ch === 'number' && isFinite(ch)) ? (ch >= 0 ? 'up' : 'dn') : ''}">${chTxt}</div>${oldTag}</span><span class="x" data-i="${i}">×</span>`;
     r.onclick = (e) => { if (e.target.classList.contains('x')) { S.watch.splice(i, 1); store.set('watch', S.watch); renderWatch(); return; } S.act.setSymbol(s); if (innerWidth <= 820) $('#side').classList.add('hide'); };
     n.appendChild(r);
@@ -1439,7 +1536,7 @@ function renderPaper(soft) {
   const n = $('#tab-paper'); if (soft && n.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
   const sz = $('#pSize') ? $('#pSize').value : 1000, e = equity(), pl = e - 10000;
   n.innerHTML = `<div class="card"><h4>حساب تجريبي (فلوس وهمية، مش حقيقية)</h4><div>الرصيد الحر: <b>${fmtP(S.paper.cash, 2)}$</b></div><div>إجمالي الحساب: <b>${fmtP(e, 2)}$</b> <span class="${pl >= 0 ? 'up' : 'dn'}">(${pl >= 0 ? '+' : ''}${pl.toFixed(2)}$)</span></div></div>
-  <div class="card"><h4>صفقة تجريبية على ${S.act ? S.act.sym.s : ''} (السعر الحالي ${S.act ? fmtP(S.act.lastPx()) : ''})</h4><div class="row"><input type="number" id="pSize" value="${sz}" min="1"><span>$</span></div><div class="row"><button class="btn b" id="pBuy" style="flex:1">Long (صعود)</button><button class="btn s" id="pSell" style="flex:1">Short (هبوط)</button></div></div>
+  ${(() => { const px0 = S.act ? S.act.lastPx() : 0; const ok = px0 > 0; return `<div class="card"><h4>صفقة تجريبية على ${S.act ? S.act.sym.s : ''} (${ok ? 'السعر الحالي ' + fmtP(px0) : 'مفيش سعر متاح للرمز ده'})</h4><div class="row"><input type="number" id="pSize" value="${sz}" min="1" ${ok ? '' : 'disabled'}><span>$</span></div><div class="row"><button class="btn b" id="pBuy" style="flex:1" ${ok ? '' : 'disabled'}>Long (صعود)</button><button class="btn s" id="pSell" style="flex:1" ${ok ? '' : 'disabled'}>Short (هبوط)</button></div>${ok ? '' : '<div class="muted">الرمز ده مش بيرجّع سعر دلوقتي، فمش هينفع تفتح صفقة تجريبية عليه.</div>'}</div>`; })()}
   <div class="card"><h4>المراكز المفتوحة</h4>${S.paper.pos.length ? '' : '<div class="muted">مفيش</div>'}${S.paper.pos.map((p) => { const px = S.last[p.key] || p.entry, v = (p.side === 'long' ? 1 : -1) * (px - p.entry) * p.qty; return `<div class="pos"><span>${p.name} ${p.side === 'long' ? 'L' : 'S'}<br><small class="muted">دخول ${fmtP(p.entry)}</small></span><span class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}$</span><button class="btn" data-close="${p.id}">إغلاق</button></div>`; }).join('')}</div>
   <div class="card"><h4>آخر الصفقات المغلقة</h4>${S.paper.hist.slice(0, 6).map((h) => `<div class="pos"><span>${h.name} ${h.side === 'long' ? 'L' : 'S'}</span><span class="${h.pl >= 0 ? 'up' : 'dn'}">${h.pl >= 0 ? '+' : ''}${h.pl.toFixed(2)}$</span></div>`).join('') || '<div class="muted">لسه</div>'}</div>
   <button class="btn" id="pReset">إعادة ضبط الحساب (10,000$)</button><div class="muted">مع وضع الإعادة (Replay) تقدر تتمرن على صفقات تجريبية من الماضي.</div>`;
@@ -1485,7 +1582,8 @@ function renderAlerts() {
 
 /* init */
 $('#btnSym').onclick = () => openSearch();
-$('#btnInd').onclick = openInd;
+$('#btnInd').onclick = () => openInd('c');
+window.openInd = openInd;
 $('#btnSMC').onclick = () => { S.smc.on = !S.smc.on; saveSmc(); S.panes.forEach((p) => (p.sig = null)); refreshTop(); };
 $('#btnReplay').onclick = () => S.act && S.act.startReplay();
 $('#rpPlay').onclick = () => S.act && S.act.playReplay();
@@ -1636,7 +1734,8 @@ window.__smcAlign = function (dir) {
   if (d.locked) { toast('الرسمة مقفولة — افتحها الأول'); return false; }
   const a = d.pts;
   /* v80: الثابتة هي نقطة البداية (أول ضغطة وقت الرسم = pts[0]) والمتحركة نقطة النهاية (pts[1])، مهما كان اتجاه الرسم */
-  if (dir === 'v') a[1].t = a[0].t; else a[1].p = a[0].p;
+  /* v149: النقطة الأولى ثابتة والباقي بيتسوّى معاها (الشوكة عندها ٣ نقط) */
+  for (let i = 1; i < a.length; i++) { if (dir === 'v') a[i].t = a[0].t; else a[i].p = a[0].p; }
   p.drag = null; p.pend = null; p.draft = null; p.sig = null;
   try { p.saveDr(); } catch (e) {}
   try { if (typeof syncSel === 'function') syncSel(); else if (typeof updateHint === 'function') updateHint(); } catch (e) {}

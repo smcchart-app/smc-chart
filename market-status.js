@@ -69,8 +69,18 @@
     var state = classify(meta, isOnline());
     var src = meta.source || sourceOf(sym);
     var age = meta.updatedAt ? ageLabel(meta.updatedAt) : '';
+    /* v155: جوه الإعادة بنقول «إعادة · التاريخ/الوقت» بدل «مباشر · الآن» */
+    var rp = pane && pane.rp && pane.rp.state === 'run';
+    if (rp) {
+      var cd = pane.data && pane.data[pane.rp.idx] ? pane.data[pane.rp.idx] : (pane.data && pane.data.length ? pane.data[pane.data.length - 1] : null);
+      var when = '';
+      try { when = cd ? new Date(cd.time * 1000).toLocaleString('ar-EG', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''; } catch (e) {}
+      state = 'replay';
+      src = 'إعادة تشغيل';
+    }
     var msg;
-    if (state === 'loading') msg = 'جارٍ تحميل البيانات…';
+    if (state === 'replay') msg = 'إعادة · ' + (when || 'شمعة محفوظة');
+    else if (state === 'loading') msg = 'جارٍ تحميل البيانات…';
     else if (state === 'live') msg = 'مباشر · ' + age;
     else if (state === 'delayed') msg = 'بيانات متأخرة · ' + age;
     else if (state === 'stale') msg = 'بيانات قديمة · آخر تحديث ' + age;
@@ -146,7 +156,8 @@
       btn.hidden = true; lastTxt = '';
       pane.load();
     });
-    window.addEventListener('online', function () { lastTxt = ''; reconcile(); render(); });
+    window.addEventListener('smcc:replay', function () { lastTxt = ''; render(); });
+  window.addEventListener('online', function () { lastTxt = ''; reconcile(); render(); });
     window.addEventListener('offline', function () { lastTxt = ''; render(); });
     hook();
     reconcile(); render();
