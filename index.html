@@ -8,7 +8,7 @@
 <!-- TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/ -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=176">
+<link rel="stylesheet" href="style.css?v=177">
 
 <!-- iOS: Add to Home Screen (v119) -->
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -93,16 +93,16 @@ body.light #moreMenu{background:#fff;border-color:#e0e3eb}
 </div>
 <div id="modal" hidden><div class="box" id="modalBox"></div></div>
 <div id="toast"></div>
-<script defer src="lightweight-charts.js?v=176"></script>
-<script defer src="smc.js?v=176"></script>
-<script defer src="lib.js?v=176"></script>
-<script defer src="app.js?v=176"></script>
-<script defer src="ctype.js?v=176"></script>
-<script defer src="market-status.js?v=176"></script>
-<script defer src="ind2.js?v=176"></script>
-<script defer src="ind2ui.js?v=176"></script>
-<script defer src="ind3.js?v=176"></script>
-<script defer src="ind4.js?v=176"></script>
+<script defer src="lightweight-charts.js?v=177"></script>
+<script defer src="smc.js?v=177"></script>
+<script defer src="lib.js?v=177"></script>
+<script defer src="app.js?v=177"></script>
+<script defer src="ctype.js?v=177"></script>
+<script defer src="market-status.js?v=177"></script>
+<script defer src="ind2.js?v=177"></script>
+<script defer src="ind2ui.js?v=177"></script>
+<script defer src="ind3.js?v=177"></script>
+<script defer src="ind4.js?v=177"></script>
 
 
 
@@ -113,15 +113,15 @@ body.light #moreMenu{background:#fff;border-color:#e0e3eb}
 
 
 
-<script defer src="upd.js?v=176"></script>
+<script defer src="upd.js?v=177"></script>
 
 <script>/* v143: شريط أدوات الرسم العائم + البار السفلي والشاشات */
    /* v130: التحميل بعد أول رسم بقى متوازي بدل سلسلة (كان ٢٦ ملف ورا بعض، كل واحد مستني اللي قبله).
    الترتيب التنفيذي زي ما هو بالظبط (async=false = تنزيل متوازي + تنفيذ بالترتيب).
    والملفات الثقيلة اللي مش لازمة للشارت (المحادثة، السكانر، المصادقة) بتتأجل لوقت الخمول. */
 window.addEventListener("load",function(){
-var Q=["tvbar.js?v=176","nav.js?v=176","tester.js?v=176","master.js?v=176","sltp.js?v=176","pattern.js?v=176","avwap.js?v=176","fav.js?v=176","sync.js?v=176","tuck.js?v=176","menu.js?v=176","theme.js?v=176","watch.js?v=176","axes.js?v=176","unhalt.js?v=176","hl.js?v=176","dbar.js?v=176","dtext.js?v=176","drtpl.js?v=176","wfilter.js?v=176","cdown.js?v=176","deadui.js?v=176"];
-var LATE=["aichat.js?v=176","scan.js?v=176","scanhl.js?v=176","sharex.js?v=176","zoneai.js?v=176","auth.js?v=176","topbar.js?v=176","plans.js?v=176"];
+var Q=["tvbar.js?v=177","nav.js?v=177","tester.js?v=177","master.js?v=177","sltp.js?v=177","pattern.js?v=177","avwap.js?v=177","fav.js?v=177","sync.js?v=177","tuck.js?v=177","menu.js?v=177","theme.js?v=177","watch.js?v=177","axes.js?v=177","unhalt.js?v=177","hl.js?v=177","dbar.js?v=177","dtext.js?v=177","drtpl.js?v=177","wfilter.js?v=177","cdown.js?v=177","deadui.js?v=177"];
+var LATE=["aichat.js?v=177","scan.js?v=177","scanhl.js?v=177","sharex.js?v=177","zoneai.js?v=177","auth.js?v=177","topbar.js?v=177","plans.js?v=177"];
 function par(list,cb){var left=list.length;if(!left){if(cb)cb();return;}list.forEach(function(u){var s=document.createElement("script");s.src=u;s.async=false;s.onload=s.onerror=function(){if(--left<=0&&cb)cb();};document.body.appendChild(s);});}
 /* بنستنى أول خمول بعد load: عشان تنزيل الـ٢٠ ملف ما يزاحمش طلب بيانات الشارت (أول شمعة) */
 function idle(fn){if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:800});else setTimeout(fn,400);}

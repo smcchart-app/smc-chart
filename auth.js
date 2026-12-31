@@ -561,14 +561,24 @@
     setTab(tab === 'register' ? 'register' : 'login');
   }
 
+  function maskMail(e) { const s = String(e || ''), i = s.indexOf('@'); if (i < 1) return s; return s.slice(0, 1) + '•••••' + s.slice(i); }
   function openTwoFactor(parent, email, mailState) {
     const w = box(`
-      <div class="aw-h">كود الأدمن</div>
-      <div class="aw-meta" style="border:0;padding:0">بعتنالك كود ٦ أرقام على إيميل الإدارة${mailState === 'sent' ? '' : ' (الإرسال مش متأكد — جرّب «إعادة إرسال»)'}.</div>
+      <div class="aw-h">كود التحقق</div>
+      <div class="aw-meta" style="border:0;padding:0">بعتنالك كود ٦ أرقام على <b dir="ltr">${maskMail(email)}</b> (إيميل صاحب الحساب)${mailState === 'sent' ? '' : ' — الإرسال مش متأكد، جرّب «إعادة إرسال الكود»'}.</div>
       <input id="awCode" inputmode="numeric" maxlength="6" dir="ltr" placeholder="000000" style="text-align:center;letter-spacing:6px;font-size:20px">
       <button class="aw-btn" id="awGo2">تأكيد الدخول</button>
+      <div style="height:8px"></div>
+      <button class="aw-btn" id="awResend" style="background:#2a2e39">إعادة إرسال الكود</button>
       <div class="aw-msg"></div>`);
     show(w);
+    const rs = w.querySelector('#awResend');
+    if (rs) rs.onclick = async () => {
+      rs.disabled = true; rs.textContent = 'بنبعت…';
+      const rr = await api('/auth/login/2fa/resend', { body: { email } });
+      rs.disabled = false; rs.textContent = 'إعادة إرسال الكود';
+      msg(w, rr.ok ? 'بعتنالك كود جديد على نفس الإيميل' : (rr.j.message || 'تعذر الإرسال — جرب تاني'), rr.ok ? 'ok' : 'err');
+    };
     const go = w.querySelector('#awGo2');
     go.onclick = async () => {
       const code = (w.querySelector('#awCode').value || '').trim();
