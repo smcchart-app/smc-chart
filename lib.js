@@ -132,11 +132,19 @@ const XTF = {
 };
 const XWS = { bybit: 'wss://stream.bybit.com/v5/public/spot', okx: 'wss://ws.okx.com/ws/v5/public', gate: 'wss://api.gateio.ws/ws/v4/' };
 
+/* v183: مهلة ٤ ثواني لكل طلب بيانات — طلب معلّق ما يعلّقش الواجهة ولا يخلّي «جارٍ التحميل» شغال للأبد */
+function timedFetch(url, opt, ms) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const o = Object.assign({}, opt || {});
+  if (ctl) o.signal = ctl.signal;
+  const t = setTimeout(() => { try { ctl && ctl.abort(); } catch (e) {} }, ms || 4000);
+  return fetch(url, o).finally(() => clearTimeout(t));
+}
 async function binGet(path) {
   let err = null;
   for (const h of HOSTS) {
     try {
-      const r = await fetch(h + path);
+      const r = await timedFetch(h + path, null, 4000);
       if (r.ok) return await r.json();
       err = new Error('HTTP ' + r.status);
       if (r.status === 400) break;
@@ -197,7 +205,7 @@ async function loadCandlesRaw(sym, tf, before) {
   }
   if (before) return { candles: [] };
   const m = YF[tf] || YF['1d'];
-  const r = await fetch(`/api/yf?symbol=${encodeURIComponent(sym.s)}&interval=${m[0]}&range=${m[1]}`);
+  const r = await timedFetch(`/api/yf?symbol=${encodeURIComponent(sym.s)}&interval=${m[0]}&range=${m[1]}`, null, 4000);
   const d = await r.json();
   if (d.error) throw new Error(d.error);
   let cs = cleanC(d.candles.filter((x) => x.h != null && x.l != null).map((x) => ({ time: Math.floor(x.t / 1000), open: x.o, high: x.h, low: x.l, close: x.c, volume: x.v || 0 })));

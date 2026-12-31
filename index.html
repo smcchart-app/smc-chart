@@ -8,7 +8,7 @@
 <!-- TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/ -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=181">
+<link rel="stylesheet" href="style.css?v=186">
 <script>/* v180: ابدأ طلب الشموع الأول قبل أي JS — أسرع طريق لأول رسم */
 (function(){try{
   var uid=localStorage.getItem('smcc:_uid')||'';
@@ -96,6 +96,7 @@ body.light #moreMenu{background:#fff;border-color:#e0e3eb}
   <div id="main">
     <div id="hint" hidden></div>
     <nav id="tools"></nav>
+    <button id="toolsTog" type="button" aria-label="إظهار/إخفاء قائمة الرسم"></button>
     <section id="panes"></section>
     <aside id="side">
       <div class="tabs"><button data-t="watch" class="on">المراقبة</button><button data-t="paper">تجريبي</button><button data-t="alerts">تنبيهات</button></div>
@@ -109,12 +110,12 @@ body.light #moreMenu{background:#fff;border-color:#e0e3eb}
 </div>
 <div id="modal" hidden><div class="box" id="modalBox"></div></div>
 <div id="toast"></div>
-<script defer fetchpriority="high" src="lightweight-charts.js?v=181"></script>
-<script defer src="smc.js?v=181"></script>
-<script defer src="lib.js?v=181"></script>
-<script defer fetchpriority="high" src="app.js?v=181"></script>
-<script defer src="ctype.js?v=181"></script>
-<script defer src="ind2.js?v=181"></script>
+<script defer fetchpriority="high" src="lightweight-charts.js?v=186"></script>
+<script defer src="smc.js?v=186"></script>
+<script defer src="lib.js?v=186"></script>
+<script defer fetchpriority="high" src="app.js?v=186"></script>
+<script defer src="ctype.js?v=186"></script>
+<script defer src="ind2.js?v=186"></script>
 
 
 
@@ -125,21 +126,23 @@ body.light #moreMenu{background:#fff;border-color:#e0e3eb}
 
 
 
-<script defer src="upd.js?v=181"></script>
+<script defer src="upd.js?v=186"></script>
 
 <script>/* v143: شريط أدوات الرسم العائم + البار السفلي والشاشات */
    /* v130: التحميل بعد أول رسم بقى متوازي بدل سلسلة (كان ٢٦ ملف ورا بعض، كل واحد مستني اللي قبله).
    الترتيب التنفيذي زي ما هو بالظبط (async=false = تنزيل متوازي + تنفيذ بالترتيب).
    والملفات الثقيلة اللي مش لازمة للشارت (المحادثة، السكانر، المصادقة) بتتأجل لوقت الخمول. */
 function __smccStartQ(){
-var Q=["market-status.js?v=181","ind2ui.js?v=181","ind3.js?v=181","ind4.js?v=181","tvbar.js?v=181","nav.js?v=181","tester.js?v=181","master.js?v=181","sltp.js?v=181","pattern.js?v=181","avwap.js?v=181","fav.js?v=181","sync.js?v=181","tuck.js?v=181","menu.js?v=181","theme.js?v=181","watch.js?v=181","axes.js?v=181","unhalt.js?v=181","hl.js?v=181","dbar.js?v=181","dtext.js?v=181","drtpl.js?v=181","wfilter.js?v=181","cdown.js?v=181","deadui.js?v=181"];
-var LATE=["aichat.js?v=181","scan.js?v=181","scanhl.js?v=181","sharex.js?v=181","zoneai.js?v=181","auth.js?v=181","topbar.js?v=181","plans.js?v=181"];
+if(window.__smccQ){return;}window.__smccQ=1;   /* v186: مرة واحدة بس — كان بيتنادى مرتين (تايمر + حدث) فالوحدات تتحمّل مرتين وزرّين toolsTog يتكرروا */
+var Q=["market-status.js?v=186","ind2ui.js?v=186","ind3.js?v=186","ind4.js?v=186","tvbar.js?v=186","nav.js?v=186","tester.js?v=186","master.js?v=186","sltp.js?v=186","pattern.js?v=186","avwap.js?v=186","fav.js?v=186","sync.js?v=186","tuck.js?v=186","menu.js?v=186","theme.js?v=186","watch.js?v=186","axes.js?v=186","unhalt.js?v=186","hl.js?v=186","dbar.js?v=186","dtext.js?v=186","drtpl.js?v=186","wfilter.js?v=186","cdown.js?v=186","deadui.js?v=186"];
+var LATE=["aichat.js?v=186","scan.js?v=186","scanhl.js?v=186","sharex.js?v=186","zoneai.js?v=186","auth.js?v=186","topbar.js?v=186","plans.js?v=186"];
 function par(list,cb){var left=list.length;if(!left){if(cb)cb();return;}list.forEach(function(u){var s=document.createElement("script");s.src=u;s.async=false;s.onload=s.onerror=function(){if(--left<=0&&cb)cb();};document.body.appendChild(s);});}
 /* بنستنى أول خمول بعد load: عشان تنزيل الـ٢٠ ملف ما يزاحمش طلب بيانات الشارت (أول شمعة) */
 function idle(fn){if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:800});else setTimeout(fn,400);}
 idle(function(){par(Q,function(){idle(function(){par(LATE);});});});
 }
 if(window.__smccReady){__smccStartQ();}else{window.addEventListener("smcc:chart-ready",function(){__smccStartQ();},{once:true});setTimeout(function(){__smccStartQ();},1600);}
-});</script>
+
+</script>
 </body>
 </html>

@@ -25,6 +25,7 @@ html.smcc-boot .wrap::after{content:'';position:absolute;inset:0;z-index:3;backg
 #replayBar select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px}
 #main{display:flex;flex:1;min-height:0}
 #tools{display:flex;flex-direction:column;gap:2px;padding:4px;border-inline-end:1px solid var(--line);background:var(--bg);overflow-y:auto;flex:none;width:46px;scrollbar-width:none}
+#tools::-webkit-scrollbar{display:none;width:0;height:0}   /* v185: شريط التمرير ما يوسّعش الشريط الجانبي ١٠px لما الأدوات توصل — ده كان أكبر إزاحة عند الفتح */
 #tools button{width:36px;height:36px;border-radius:6px;background:transparent;border:0;cursor:pointer;display:grid;place-items:center;color:var(--tx);font-size:12px}
 #tools button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #tools button:hover{background:var(--panel)}
@@ -37,7 +38,7 @@ html.smcc-boot .wrap::after{content:'';position:absolute;inset:0;z-index:3;backg
 #panes.l4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
 .pane{background:var(--bg);display:flex;flex-direction:column;min-width:0;min-height:0;position:relative;outline:2px solid transparent;outline-offset:-2px}
 .pane.act{outline-color:rgba(41,98,255,.55)}
-.phead{display:flex;gap:8px;align-items:baseline;padding:4px 8px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;flex:none;min-width:0}
+.phead{display:flex;gap:8px;align-items:baseline;padding:4px 8px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;flex:none;min-width:0;min-height:23px}   /* v183: ارتفاع سطر OHLC محجوز من أول رسم — مفيش إزاحة لما القيم توصل */
 .phead .ps{flex:none}
 .phead .pn{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
 .phead b{color:var(--tx);font-size:13px}
@@ -115,7 +116,7 @@ canvas.ov{position:absolute;inset:0;pointer-events:none;z-index:3}
 .ind{border-bottom:1px solid var(--line)}.ind .ih{background:rgba(255,255,255,.02)}.setp{padding:2px 8px 8px;background:rgba(0,0,0,.15)}.setp[hidden]{display:none}.setp .tg{padding:6px 8px}.setp input[type=color]{width:44px;height:28px;padding:0;border:1px solid var(--line);background:none;border-radius:4px}.setp select{background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:5px}
 .lvr{gap:6px}.lvr input.in{width:auto;flex:1;min-width:0}.lvr input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);background:none;border-radius:4px}
 
-.lg{display:flex;gap:5px;padding:0 8px 2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:none;position:relative;z-index:22}.lg::-webkit-scrollbar{display:none}.chip{flex:none;white-space:nowrap}.lg:empty{display:none}.chip{background:#1e222d;color:#d1d4dc;border:1px solid;border-radius:12px;padding:3px 9px;font-size:11px;display:flex;align-items:center;gap:5px;min-height:26px}.chip i{width:8px;height:8px;border-radius:50%}.chip u{text-decoration:none;color:#ef5350;font-weight:700;padding-inline-start:2px}
+.lg{display:flex;gap:5px;padding:0 8px 2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:none;position:relative;z-index:22;min-height:28px;align-items:center}   /* v184: صف الشيبس محجوز من أول رسم — الشارت ما يتزحلقش لما تظهر */.lg::-webkit-scrollbar{display:none}.chip{flex:none;white-space:nowrap}.lg:empty{visibility:hidden}.chip{background:#1e222d;color:#d1d4dc;border:1px solid;border-radius:12px;padding:3px 9px;font-size:11px;display:flex;align-items:center;gap:5px;min-height:26px}.chip i{width:8px;height:8px;border-radius:50%}.chip u{text-decoration:none;color:#ef5350;font-weight:700;padding-inline-start:2px}
 
 .lrow{border-bottom:1px solid var(--line);padding:4px 0}.lh{display:flex;justify-content:space-between;align-items:center;gap:6px}.lh label{flex:1;display:flex;align-items:center;gap:6px;min-height:34px}.lh input{width:18px;height:18px}.ls{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0}.lf{display:flex;flex-direction:column;font-size:11px;color:var(--mut);gap:2px;min-width:90px}.lf input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px;width:90px;color:var(--tx)}.lf input[type=color]{width:50px;height:30px;padding:0;border:0;background:none}.bd{background:#2a2e39;border-radius:8px;padding:1px 6px;color:#b2b5be;font-size:10px}
 #tester{position:fixed;inset:0;z-index:60;background:var(--bg,#131722);display:flex;flex-direction:column;overflow:hidden}#tester[hidden]{display:none}

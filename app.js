@@ -106,6 +106,32 @@ if (S.drD.v108mig !== 1) { if (S.drD.fs === 1) S.drD.fs = 14; S.drD.v108mig = 1;
 const saveDrD = () => store.set('drD', S.drD);
 /* v121: كاش الشموع لكل رمز+فريم — الرجوع لنفس الفريم يبقى فوري من غير شبكة */
 const _candleCache = new Map();
+/* v182: كاش الشموع على الجهاز — أول رسم فوري من آخر بيانات معروفة، والتحديث من الشبكة بعده.
+   مفتاح = رمز|فريم، وكل فريم ليه صلاحية قصيرة (الشمعة الجارية بتتحدّث من الشبكة بعد الرسم). */
+const _CC = { max: 6, pre: () => 'smcc:' + smccNS() + 'cnd:' };
+const _ccTTL = (tf) => (TFS[tf] <= 900 ? 10 : TFS[tf] <= 1800 ? 20 : TFS[tf] <= 14400 ? 45 : 180) * 60000;
+function ccGet(ck, tf) {
+  try {
+    const raw = localStorage.getItem(_CC.pre() + ck); if (!raw) { window.__smcCacheWhy = 'empty'; return null; }
+    const o = JSON.parse(raw);
+    if (!o || !o.r || !Array.isArray(o.r.candles) || o.r.candles.length < 2) return null;
+    if (!(Date.now() - (+o.t || 0) < _ccTTL(tf))) { window.__smcCacheWhy = 'stale'; return null; }
+    window.__smcCacheWhy = 'hit';
+    return o;
+  } catch (e) { return null; }
+}
+function ccSet(ck, r) {
+  try {
+    const pre = _CC.pre();
+    localStorage.setItem(pre + ck, JSON.stringify({ t: Date.now(), r: { candles: r.candles, venue: r.venue || null, symUsed: r.symUsed || null, name: r.name || '', currency: r.currency || '' } }));
+    const ks = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(pre) === 0) ks.push(k); }
+    if (ks.length > _CC.max) {
+      ks.map((k) => { let t = 0; try { t = +JSON.parse(localStorage.getItem(k)).t || 0; } catch (e) {} return [k, t]; })
+        .sort((a, b) => a[1] - b[1]).slice(0, ks.length - _CC.max).forEach((x) => { try { localStorage.removeItem(x[0]); } catch (e) {} });
+    }
+  } catch (e) {}
+}
 const DR_POS = [['inside', 'داخل الرسم'], ['above', 'فوق'], ['below', 'تحت'], ['right', 'يمين'], ['left', 'شمال']];
 const DR_AL = [['left', 'يسار'], ['center', 'وسط'], ['right', 'يمين']];
 let toastT; const toast = (m) => { const box = $('#toast'); box.innerHTML = ''; const t = document.createElement('div'); t.textContent = m; box.appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 1800); };
@@ -349,7 +375,7 @@ class Pane {
   }
   /* v121: كل حاجة بتتطبق في تمريرة واحدة — شموع + مؤشرات + SMC + الهيدر + نطاق الرؤية، من غير ما الرسومات تظهر بعدها بفريم */
   applyData(r, view, single) {
-    this.raw = r.candles; this.data = this.applyCtype(this.raw); this.name = r.name || ''; this.cur = r.currency || '';
+    this.raw = r.candles; this.data = (typeof this.applyCtype === 'function') ? this.applyCtype(this.raw) : this.raw;   /* v183: الكاش بيرسم قبل ما ctype.js يوصل */ this.name = r.name || ''; this.cur = r.currency || '';
     const p = this.data[this.data.length - 1].close;
     this.series.applyOptions({ priceFormat: { type: 'price', precision: precisionFor(p), minMove: Math.pow(10, -precisionFor(p)) } });
     this.series.setData(this.data);
@@ -389,10 +415,26 @@ class Pane {
     const view = o.view !== undefined ? o.view : (keepView ? this.captureView() : null);
     const ck = symKey(this.sym) + '|' + this.tf;
     const hit = keepView ? _candleCache.get(ck) : null;
+    /* v182: أول رسم من الكاش المحفوظ على الجهاز — قبل أي طلب شبكة */
+    const markReady = () => {
+      try {
+        if (!window.__smccReady) {
+          window.__smccReady = 1; window.__smcChartAt = Math.round(performance.now());
+          document.documentElement.classList.remove('smcc-boot');
+          window.dispatchEvent(new Event('smcc:chart-ready'));
+        }
+      } catch (e) {}
+    };
+    let fromCache = false;
     try {
       let r;
       if (hit && Date.now() - hit.t < 45000) r = hit.r;
       else {
+        const cc = ccGet(ck, this.tf);
+        if (cc && !this.rp) {
+          try { this.applyData(cc.r, view, keepView); fromCache = true; window.__smcCachedAt = Math.round(performance.now()); markReady(); } catch (e) { fromCache = false; window.__smcCacheErr = String(e); }
+        }
+        if (fromCache) this.stopLive();   /* الرسم المؤقت مابيشغّلش بث مباشر مكرر */
         /* v158: أول تحميل بارد كان بيفشل مرة واحدة ويقفل الشارت — بنعيد المحاولة ٣ مرات بـbackoff */
         r = null;
         for (let _at = 0; _at < 3; _at++) {
@@ -429,18 +471,14 @@ class Pane {
           }
         }
         _candleCache.set(ck, { t: Date.now(), r });
+        ccSet(ck, r);
       }
       if (!r.candles.length) throw new Error('لا توجد بيانات');
       clearBadSym(this.sym);
-      this.applyData(r, view, keepView);
+      if (fromCache) { this.stopLive(); this.applyData(r, this.captureView(), true); }
+      else this.applyData(r, view, keepView);
       /* v178: أول رسم للشارت — بنشيل غطاء التحميل ونبدأ تحميل باقي الوحدات بعده */
-      try {
-        if (!window.__smccReady) {
-          window.__smccReady = 1; window.__smcChartAt = Math.round(performance.now());
-          document.documentElement.classList.remove('smcc-boot');
-          window.dispatchEvent(new Event('smcc:chart-ready'));
-        }
-      } catch (e) {}
+      markReady();
     } catch (e) {
       if (tok !== this._tok) return;
       if (navigator.onLine !== false && this.sym.k === 'c' && !this.rp) markBadSym(this.sym);
