@@ -436,7 +436,7 @@ class Pane {
       /* v178: أول رسم للشارت — بنشيل غطاء التحميل ونبدأ تحميل باقي الوحدات بعده */
       try {
         if (!window.__smccReady) {
-          window.__smccReady = 1;
+          window.__smccReady = 1; window.__smcChartAt = Math.round(performance.now());
           document.documentElement.classList.remove('smcc-boot');
           window.dispatchEvent(new Event('smcc:chart-ready'));
         }
