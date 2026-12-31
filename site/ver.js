@@ -3,7 +3,7 @@
   var APK = 'https://github.com/smcchart-app/smc-chart/releases/download/app-v4.15/smc-chart-4.15.apk';
   var APP = '4.15';
   var SIZE = '463';
-  var SITE = '148';
+  var SITE = '150';
   function setText(sel, txt) {
     var n = document.querySelectorAll(sel);
     for (var i = 0; i < n.length; i++) n[i].textContent = txt;

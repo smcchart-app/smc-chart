@@ -8,6 +8,21 @@
   const canStraight = (t) => ['trend', 'ray', 'arrow'].includes(t);
   const canExt = (t) => ['trend', 'ray'].includes(t);
   ['pointerdown', 'touchstart', 'click', 'dblclick'].forEach((ev) => bar.addEventListener(ev, (e) => e.stopPropagation()));
+  /* v157: التسوية بتتنفذ على pointerdown/touchstart مباشرة — اللمس على الموبايل كان بيضيع
+     لأن الشريط بيتبني من جديد بين touchstart والـclick فالمتصفح مابيوصّلش الحدث للزرار الجديد */
+  (function alignTouch() {
+    let last = 0;
+    const fire = (e) => {
+      const t = e.target && e.target.closest ? e.target.closest('#dbAng') : null;
+      if (!t) return;
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      const now = Date.now(); if (now - last < 500) return; last = now;
+      if (typeof window.__smcAlign === 'function') window.__smcAlign('auto');
+    };
+    bar.addEventListener('pointerdown', fire, true);
+    bar.addEventListener('touchstart', fire, {capture: true, passive: false});
+  })();
 
   let dpos = store.get('dbarPos', null); if (dpos && !(isFinite(dpos.x) && isFinite(dpos.y))) dpos = null;
   function build(p) {
@@ -20,16 +35,17 @@
     let h = '<span class="dbh" id="dbH" title="اسحب الشريط لأي مكان">⠿</span>';
     h += '<button class="db" id="dbSet" title="كل الإعدادات (قفل · ترتيب · شفافية · تعديل الزاوية)">⋯</button>';
     h += '<button class="db" id="dbDel" title="حذف" style="color:#ff9e9c">🗑</button>';
-    if (['trend', 'ray', 'arrow'].includes(T)) h += `<button class="db ${p.angleMode ? 'on' : ''}" id="dbAng" title="تعديل الزاوية: اسحب الطرف والخط بيلف حوالين نقطة البداية">∠</button>`;
+    /* v173: ∠ بقت زرار التسوية (طلب المستخدم) — تعديل الزاوية بالسحب اتنقل لـ ⋯ */
+    if (['trend', 'ray', 'arrow', 'channel', 'fork', 'fib', 'fibext', 'pos'].includes(T)) h += '<button class="db" id="dbAng" title="تسوية الخط: مايل أفقي → أفقي · مايل رأسي → رأسي (النقطة الأولى ثابتة)">∠</button>';
     if (T !== 'text') h += `<button class="db dbw" id="dbW" title="سُمك الخط">${(+w).toString().replace(/\.0$/, '')}px</button>`;
     h += `<label class="db dbc" title="لون النص" style="border-bottom:3px solid ${tc}">T<input type="color" id="dbTc" value="${tc}"></label>`;
     h += `<label class="db dbc" title="لون الخط" style="border-bottom:3px solid ${col}">✎<input type="color" id="dbCc" value="${col}"></label>`;
     h += '<button class="db" id="dbDup" title="نسخ الرسمة">⧉</button>';
-    if (['trend', 'ray', 'hline', 'hray', 'rect'].includes(T)) h += `<button class="db ${ext ? 'on' : ''}" id="dbExt" title="تمديد الخط (شعاع)">⇥</button>`;
+    /* v170: أسهم التمديد (⇥) اتشالت من الشريط العائم بطلب المستخدم — التمديد لسه في ⋯ الإعدادات */
+    if (false) h += '';
     if (['trend', 'ray', 'arrow', 'channel', 'fork', 'fib', 'fibext', 'pos'].includes(T)) {
       /* v149: رجّعنا زرارَي التسوية — النقطة الأولى (بداية الرسم) هي الثابتة */
-      h += '<button class="db" id="dbHz" title="تسوية أفقية: النقطة الأولى ثابتة والباقي على نفس السعر">↔</button>';
-      h += '<button class="db" id="dbVt" title="تسوية رأسية: النقطة الأولى ثابتة والباقي على نفس الوقت">↕</button>';
+
     }
     h += `<button class="db ${p.moveMode ? 'on' : ''}" id="dbGrip" title="مقبض سحب — اسحب الرسمة كلها">✥</button>`;
     bar.innerHTML = h; bar._d = d;
@@ -37,12 +53,7 @@
     g('dbSet').onclick = () => openDrawOpts(p);
     g('dbDel').onclick = () => p.delSel();
     const ang = g('dbAng');
-    if (ang) ang.onclick = () => {
-      p.angleMode = !p.angleMode;
-      ang.classList.toggle('on', p.angleMode);
-      if (p.angleMode) { p.moveMode = false; toast('تعديل الزاوية: اسحب طرف الخط وهو بيلف حوالين نقطة البداية'); }
-      build(p); place(p);
-    };
+    if (ang) ang.onclick = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } if (typeof window.__smcAlign === 'function') window.__smcAlign('auto'); };
     const wB = g('dbW');
     if (wB) wB.onclick = () => {
       const WS = [1, 1.5, 2, 3, 4, 6], cur = d.w == null ? 1.5 : d.w;
@@ -74,8 +85,24 @@
     if (grip) grip.onclick = () => { p.moveMode = !p.moveMode; grip.classList.toggle('on', p.moveMode); toast(p.moveMode ? 'مقبض السحب: اسحب الرسمة كلها' : 'المقبض اتقفل'); };
   }
 
+  /* v168: على الموبايل لوحة المراقبة ثابتة (fixed) وبتمسك اللمس فوق الشريط —
+     فبنرفع الشريط فوقها، وبنخفيه لو اللوحة مفتوحة فعلاً */
+  function sideOpenMobile() {
+    try {
+      const side = document.getElementById('side');
+      if (!side) return false;
+      const cs = getComputedStyle(side);
+      if (cs.position !== 'fixed') return false;
+      if (side.classList.contains('hide')) return false;
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false;
+      const r = side.getBoundingClientRect();
+      return r.width > 4 && r.height > 4;
+    } catch (e) { return false; }
+  }
   function place(p) {
     if (bar.hidden || !p || !p.sel) return;
+    if (sideOpenMobile()) { bar.style.display = 'none'; return; }
+    bar.style.display = '';
     if (bar._d !== p.sel) build(p);
     const wrap = p.el.querySelector('.wrap'); if (!wrap) return;
     if (bar.parentNode !== wrap) wrap.appendChild(bar);

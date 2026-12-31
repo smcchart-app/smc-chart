@@ -15,6 +15,42 @@ const S = {
 /* v144: مغناطيس بثلاث حالات زي تريدنج فيو — weak (يلزق لو قريب) / strong (يلزق دايمًا) / off (حر) */
 const MAG_ORDER = ['weak', 'strong', 'off'];
 const MAG_LBL = { weak: 'ضعيف', strong: 'قوي', off: 'ملغي' };
+/* v166: حدود الزائر (٣ رسومات + مؤشر واحد) — نفس أرقام plans.json، والفحص من العدّاد الحقيقي */
+window.__smcPlanLimits = function () {
+  var L = (window.SMCPLANS && window.SMCPLANS.plans) || {};
+  var g = L.guest || { drawings: 3, indicators: 1 };
+  return { drawings: g.drawings, indicators: g.indicators };
+};
+window.__smcIsGuest = function () { try { return !(window.SMC_AUTH && window.SMC_AUTH.user); } catch (e) { return true; } };
+window.__smcCanDraw = function (pane) {
+  try {
+    var p = pane || S.act; if (!p) return true;
+    var me = window.SMCPLAN;
+    var loggedIn = !window.__smcIsGuest();
+    if (loggedIn && me && me.limits) {
+      var used = (p.drawings || []).filter(function (d) { return !d._deleted; }).length;
+      if (used >= me.limits.drawings) { toast('وصلت حد خطتك (' + me.limits.drawings + ' رسمة) — ترقّي من «الخطة» في ملف التعريف'); return false; }
+      return true;
+    }
+    if (!loggedIn) {
+      var g = window.__smcPlanLimits();
+      var n = (p.drawings || []).filter(function (d) { return !d._deleted; }).length;
+      if (n >= g.drawings) { window.__smcGuestWall && window.__smcGuestWall(); return false; }
+      return true;
+    }
+    return true;
+  } catch (e) { return true; }
+};
+window.__smcCanIndicator = function () {
+  try {
+    var loggedIn = !window.__smcIsGuest();
+    var me = window.SMCPLAN;
+    var on = Object.keys(S.ind2 || {}).filter(function (k) { return S.ind2[k] && S.ind2[k].on; }).length;
+    var lim = loggedIn && me && me.limits ? me.limits.indicators : window.__smcPlanLimits().indicators;
+    if (on >= lim) { if (!loggedIn) window.__smcGuestWall && window.__smcGuestWall(); else toast('وصلت حد المؤشرات في خطتك (' + lim + ')'); return false; }
+    return true;
+  } catch (e) { return true; }
+};
 function magMode() {
   const v = S.magnet;
   if (v === true) return 'strong';
@@ -345,8 +381,15 @@ class Pane {
       let r;
       if (hit && Date.now() - hit.t < 45000) r = hit.r;
       else {
-        r = await loadCandles(this.sym, this.tf);
-        if (!this.alive || tok !== this._tok) return;   /* v121: نتيجة قديمة بعد تبديل تاني — تتجاهل */
+        /* v158: أول تحميل بارد كان بيفشل مرة واحدة ويقفل الشارت — بنعيد المحاولة ٣ مرات بـbackoff */
+        r = null;
+        for (let _at = 0; _at < 3; _at++) {
+          try { r = await loadCandles(this.sym, this.tf); } catch (e) { r = null; }
+          if (!this.alive || tok !== this._tok) return;
+          if (r && r.candles && r.candles.length) break;
+          if (_at < 2) await new Promise((res) => setTimeout(res, 500 + _at * 900));
+        }
+        if (!r) throw new Error('تعذر التحميل بعد ٣ محاولات');
         if (r && r.venue && r.venue !== venueOf(this.sym)) {
           const old = VEN[venueOf(this.sym)] || venueOf(this.sym);
           this.sym = { k: 'c', s: r.symUsed, x: r.venue };
@@ -831,7 +874,7 @@ class Pane {
         if (h && h.h === -2) { this.pend = { d: h.d, x, y }; return; }
         if (h && e.pointerType === 'touch' && !(this.sel === h.d && (h.h >= 0 || (() => { const tb = this.hit1(x, y, 1); return tb && tb.d === h.d; })())) && !(this.moveMode && this.sel === h.d)) { this.pend = { d: h.d, x, y }; return; }
         if (h) {
-          this._blocking = true; stop(e); if (this.sel !== h.d) { try { navigator.vibrate && navigator.vibrate(12); } catch (er) {} } this.sel = h.d; try { w.setPointerCapture(e.pointerId); } catch (er) {} syncSel();
+          this._blocking = true; stop(e); if (this.sel !== h.d) { try { navigator.vibrate && navigator.vibrate(12); } catch (er) {} } this.sel = h.d; this._lastSel = h.d; try { w.setPointerCapture(e.pointerId); } catch (er) {} syncSel();
           if (!h.d.locked) this.drag = { d: h.d, h: h.h, sx: x, sy: y, orig: this.scr(h.d), moved: false };
           this.sig = null;
         } else { if (this.sel) { this.sel = null; this.moveMode = false; this.sig = null; syncSel(); } if (this.meas) { this.meas = null; this.sig = null; } }
@@ -962,9 +1005,11 @@ class Pane {
   /* v108: كل رسمة جديدة بتاخد الافتراضيات المحفوظة (السمك/النمط/حجم النص/الموضع/المحاذاة)،
      وبعدين قالب الرسم الافتراضي لو موجود لنفس النوع. */
   add(d) {
+    /* v166: حد الزائر — ٣ رسومات. الفحص على عدد الرسومات الحالي مش على الستور، فتعديل localStorage ما يزودش الحد */
+    if (!(window.__smcCanDraw && window.__smcCanDraw(this))) { return; }
     d.id = uid();
     this.styleNew(d);
-    this.drawings.push(d); this.sel = d; this.saveDr(); this.sig = null; endTool(); syncSel();
+    this.drawings.push(d); this.sel = d; this._lastSel = d; this.saveDr(); this.sig = null; endTool(); syncSel();
   }
   styleNew(d) {
     if (!d) return d;
@@ -1623,7 +1668,9 @@ function openDrawOpts(p) {
   if (hasFill) { h += row('شفافية التعبئة', `<input type="range" id="do_f" min="0" max="0.6" step="0.01" value="${d.fa == null ? (T === 'rect' ? 0.14 : T === 'channel' ? 0.1 : T === 'pos' ? 0.2 : 0.07) : d.fa}">`); if (T === 'rect') h += row('لون التعبئة', `<input type="color" id="do_fc" value="${toHex(d.fc || d.color)}">`); }
   if (canExt) h += chk('do_exl', 'مد لليسار', d.exl) + chk('do_exr', 'مد لليمين', T === 'ray' ? d.exr !== false : d.exr);
   /* v113: التسوية الرأسية اتنقلت من الشريط العائم للوحة ⋯ (الأفقية لسه في الشريط) */
-  if (['trend', 'ray', 'arrow'].includes(T)) h += `<div class="tg"><span>تسوية الخط</span><span><button class="tb" id="doVt" title="النقطة الأولى تفضل مكانها والتانية تتحرك لنفس وقتها">⬍ تسوية رأسية</button></span></div>`;
+  /* v174: شيلنا «تسوية رأسية» من ⋯ — زرار ∠ في الشريط بيعمل التسوية الاتجاهين، ومفيش زرارين بنفس الوظيفة */
+  /* v173: تعديل الزاوية بالسحب اتنقل هنا من الشريط العائم */
+  if (['trend', 'ray', 'arrow'].includes(T)) h += `<div class="tg"><span>تعديل الزاوية</span><span><button class="tb" id="doAng" title="اقفل اللوحة واسحب طرف الخط — بيلف حوالين نقطة البداية">∠ تعديل بالسحب</button></span></div>`;
   if (T === 'fib' || T === 'fibext') h += chk('do_exr', 'مد الخطوط لليمين', d.exr) + chk('do_np', 'إظهار الأسعار على المستويات', d.np !== false) + chk('do_conn', 'الخط الواصل بين النقطتين', d.conn !== false);
   if (T === 'rect') h += chk('do_midh', 'خط المنتصف الأفقي', d.midh !== false) + chk('do_midv', 'خط المنتصف الرأسي', !!d.midv) + chk('do_exl', 'مد لليسار', d.exl) + chk('do_exr', 'مد لليمين', d.exr);
   if (T === 'pos') h += chk('do_lin', 'خط الدخول', d.lin !== false) + chk('do_ltp', 'خط الهدف', d.ltp !== false) + chk('do_lsl', 'خط الوقف', d.lsl !== false);
@@ -1697,6 +1744,7 @@ function openDrawOpts(p) {
       if (t.id === 'doDup') { closeModal(); p.dupSel(); }
       if (t.id === 'doDel') { closeModal(); p.delSel(); }
       if (t.id === 'doVt') { closeModal(); try { window.__smcAlign && window.__smcAlign('v'); } catch (e) {} return; }
+      if (t.id === 'doAng') { closeModal(); p.angleMode = true; p.moveMode = false; p.sig = null; try { syncSel(); } catch (e) {} toast('تعديل الزاوية: اسحب طرف الخط وهو بيلف حوالين نقطة البداية'); return; }
       if (t.dataset.fw) { d.fw = +t.dataset.fw; S.drD.fw = d.fw; saveDrD(); upd(); closeModal(); openDrawOpts(p); return; }
       if (t.id === 'do_cwHalf') { d.cw = p.chanW(d) / 2; upd(); closeModal(); openDrawOpts(p); }
       if (t.id === 'do_cwDbl') { d.cw = p.chanW(d) * 2; upd(); closeModal(); openDrawOpts(p); }
@@ -1729,24 +1777,36 @@ function updateHint() {
 /* v79: تسوية الرسمة — النقطة الأولى ثابتة والتانية هي اللي تتحرك لمحاذاتها (شكوى العميل 2026-12-22).
    الدالة هنا في app.js ومربوطة على أزرار الشريط العائم بالمراقبة، عشان تشتغل حتى لو نسخة dbar.js على الجهاز قديمة. */
 window.__smcAlign = function (dir) {
-  const p = S.act, d = p && p.sel;
-  if (!p || !d || !d.pts || d.pts.length < 2) { toast('اختار رسمة الأول'); return false; }
-  if (d.locked) { toast('الرسمة مقفولة — افتحها الأول'); return false; }
+  const p = S.act;
+  dir = dir || 'auto';
+  let d = p && (p.sel || p._lastSel);
+  if (d && p.sel !== d) { try { p.sel = d; syncSel(); } catch (e) {} }
+  if (!p || !d || !d.pts || d.pts.length < 2) { toast('تسوية: اللمسة وصلت — مفيش رسمة محددة، دوس على الرسمة الأول'); return false; }
+  if (d.locked) { toast('تسوية: اللمسة وصلت — الرسمة مقفولة، افتحها الأول'); return false; }
   const a = d.pts;
+  /* v171: الزرار واحد — بنقرر الاتجاه من ميل الخط على الشاشة: |dy| أكبر من |dx| = مايل رأسي */
+  if (dir !== 'h' && dir !== 'v') {
+    try {
+      const q = p.scr(d).filter((z) => z.x != null && z.y != null);
+      if (q.length >= 2) {
+        const dx = Math.abs(q[q.length - 1].x - q[0].x), dy = Math.abs(q[q.length - 1].y - q[0].y);
+        dir = dy > dx ? 'v' : 'h';
+      } else dir = 'h';
+    } catch (e) { dir = 'h'; }
+  }
   /* v80: الثابتة هي نقطة البداية (أول ضغطة وقت الرسم = pts[0]) والمتحركة نقطة النهاية (pts[1])، مهما كان اتجاه الرسم */
   /* v149: النقطة الأولى ثابتة والباقي بيتسوّى معاها (الشوكة عندها ٣ نقط) */
   for (let i = 1; i < a.length; i++) { if (dir === 'v') a[i].t = a[0].t; else a[i].p = a[0].p; }
   p.drag = null; p.pend = null; p.draft = null; p.sig = null;
   try { p.saveDr(); } catch (e) {}
   try { if (typeof syncSel === 'function') syncSel(); else if (typeof updateHint === 'function') updateHint(); } catch (e) {}
-  toast(dir === 'v' ? 'اتسوّت رأسية: نقطة البداية ثابتة — نقطة النهاية اتحركت' : 'اتسوّت أفقية: نقطة البداية ثابتة — نقطة النهاية اتحركت');
+  toast('تسوية ' + (dir === 'v' ? 'رأسية' : 'أفقية') + ' ✓ · ' + (a.length - 1) + ' نقطة على ' + (dir === 'v' ? 'وقت واحد' : 'سعر واحد') + ' (الأولى ثابتة)');
   return true;
 };
 (function () {
   const bind = () => {
-    const h = document.getElementById('dbHz'), v = document.getElementById('dbVt');
-    if (h && !h.dataset.v79) { h.dataset.v79 = '1'; h.onclick = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } window.__smcAlign('h'); }; }
-    if (v && !v.dataset.v79) { v.dataset.v79 = '1'; v.onclick = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } window.__smcAlign('v'); }; }
+    const al = document.getElementById('dbAng');
+    if (al && !al.dataset.v79) { al.dataset.v79 = '1'; al.onclick = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } window.__smcAlign('auto'); }; }
   };
   try { new MutationObserver(bind).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
   bind();

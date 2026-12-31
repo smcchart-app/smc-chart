@@ -1,0 +1,51 @@
+{
+  "updated": "2026-12-31",
+  "currency": "EGP",
+  "plans": {
+    "basic": {
+      "name": "الأساسية",
+      "name_en": "Basic",
+      "price": 0,
+      "drawings": 10,
+      "indicators": 3,
+      "smc_tfs": 3,
+      "alerts": 0,
+      "tagline": "مجاني للأبد — ١٠ رسومات و٣ مؤشرات"
+    },
+    "pro": {
+      "name": "Pro",
+      "name_en": "Pro",
+      "price": 0,
+      "drawings": 2000,
+      "indicators": 64,
+      "smc_tfs": 99,
+      "alerts": 200,
+      "tagline": "٢٠٠٠ رسمة · ٦٤ مؤشر · تنبيهات · SMC كامل"
+    },
+    "proplus": {
+      "name": "Pro+",
+      "name_en": "Pro+",
+      "price": 0,
+      "drawings": 20000,
+      "indicators": 64,
+      "smc_tfs": 99,
+      "alerts": 2000,
+      "tagline": "٢٠٠٠٠ رسمة · كل المزايا"
+    },
+    "guest": {
+      "name": "الزائر",
+      "name_en": "Guest",
+      "price": 0,
+      "drawings": 3,
+      "indicators": 1,
+      "smc_tfs": 3,
+      "alerts": 0,
+      "tagline": "جرّب قبل ما تسجل — ٣ رسومات ومؤشر واحد"
+    }
+  },
+  "founders": {
+    "limit": 20,
+    "days": 0,
+    "plan": "pro"
+  }
+}

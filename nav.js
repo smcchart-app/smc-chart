@@ -291,7 +291,7 @@
     root.innerHTML = `<div class="scr-h"><b>ملف التعريف</b></div>
       <div class="pcard"><div class="pav">${esc(nm.slice(0, 1).toUpperCase())}</div><div class="pnm"><b>${esc(nm)}</b><i dir="ltr">${esc(mail)}</i></div></div>
       <div class="pstats"><div><b>${drN}</b><i>رسومات</i></div><div><b>${wN}</b><i>رموز</i></div><div><b>${alN}</b><i>تنبيهات</i></div></div>
-      <div class="pplan"><div class="pp-t"><b>${u ? 'Basic' : 'زائر'}</b><i>${u ? 'عضوية مجانية — كل الأدوات مفتوحة' : 'سجّل دخول عشان رسوماتك تتزامن بين الأجهزة'}</i></div>${u ? '' : '<button type="button" id="pLogin">تسجيل الدخول</button>'}</div>
+      <div class="pplan"><div class="pp-t"><b>${u ? ((window.SMCPLAN && window.SMCPLAN.plan === 'pro') ? 'Pro' : (window.SMCPLAN && window.SMCPLAN.plan === 'proplus') ? 'Pro+' : 'Basic') : 'زائر'}</b><i>${u ? ((window.SMCPLAN && window.SMCPLAN.plan && window.SMCPLAN.plan !== 'basic') ? 'عضوية مدفوعة — كل المزايا مفتوحة' : 'عضوية مجانية — ١٠ رسومات و٣ مؤشرات') : 'سجّل دخول عشان رسوماتك تتزامن بين الأجهزة'}</i></div>${u ? '' : '<button type="button" id="pLogin">تسجيل الدخول</button>'}</div>
       <div class="plist">
         <button type="button" data-a="account"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.4"/><path d="M5 20c1-3.4 3.7-5.2 7-5.2s6 1.8 7 5.2"/></svg><span>الحساب والإعدادات</span><em>‹</em></button>
         <button type="button" data-a="sync"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0113.7-5.6M20 12a8 8 0 01-13.7 5.6"/><path d="M17 3v4h-4M7 21v-4h4"/></svg><span>مزامنة الآن</span><em>‹</em></button>

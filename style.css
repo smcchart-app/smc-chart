@@ -513,3 +513,14 @@ body.light #tools #tvTog.on{background:rgba(41,98,255,.12);border-color:rgba(41,
 /* v155: الأسماء الطويلة (١١ حرف وأكتر) بتاخد مساحة أيقونة البحث بدل ما تتقص */
 #btnSym.long .sico{display:none}
 #btnSym .sico{flex:none;font-size:12px;line-height:1}
+
+/* v162: شيت كامل العرض على الموبايل ومحتوى بيسكرول جوه — مفيش فراغ ميت ولا جدول مقطوع */
+@media(max-width:820px){
+  #modal{padding-top:0;align-items:stretch}
+  #modal .box{width:100%;max-width:none;height:100%;max-height:100dvh;border-radius:0;border-left:0;border-right:0}
+  #modal .mb{padding-bottom:24px}
+}
+#modal .mb{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+
+/* v168: شريط الرسمة فوق لوحة المراقبة على الموبايل عشان اللمس يوصله */
+@media(max-width:820px){#dbar{z-index:45}}

@@ -141,6 +141,7 @@
     Q.oninput = filt;
     $$('[data-on]', L).forEach((b) => (b.onclick = () => {
       const id = b.dataset.on, s = st(id), row = b.closest('.lrow');
+      if (!s.on && window.__smcCanIndicator && !window.__smcCanIndicator()) return;
       s.on = !s.on; b.classList.toggle('on', s.on); b.setAttribute('aria-checked', s.on ? 'true' : 'false');
       row.classList.toggle('on', s.on); row.querySelector('[data-set]').classList.toggle('dim', !s.on);
       row.querySelector('.ls').hidden = !s.on;
@@ -149,6 +150,7 @@
     }));
     $$('[data-set]', L).forEach((b) => (b.onclick = () => {
       const id = b.dataset.set, s = st(id), row = b.closest('.lrow'), t = row.querySelector('.ls');
+      if (!s.on && window.__smcCanIndicator && !window.__smcCanIndicator()) return;
       if (!s.on) { s.on = true; row.classList.add('on'); row.querySelector('[data-on]').classList.add('on'); b.classList.remove('dim'); t.hidden = false; save(); refreshAllX(); count(); setTimeout(() => { try { row.scrollIntoView({ block: 'nearest' }); } catch (e) {} }, 40); return; }
       t.hidden = !t.hidden;
     }));

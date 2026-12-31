@@ -309,6 +309,21 @@
     });
     return n;
   }
+  /* v167: لقطة من رسومات الزائر بعد نقلها للحساب — عشان السحب ما يمسحهاش */
+  function snapDr() {
+    const ns = smccNS(), g = store.at(ns), out = {};
+    g.keys().forEach((k) => { if (k.indexOf('dr:') === 0) { const v = g.get(k); if (Array.isArray(v) && v.length) out[k] = JSON.parse(JSON.stringify(v)); } });
+    return out;
+  }
+  function restoreDr(snap) {
+    const ns = smccNS(), g = store.at(ns); let added = 0;
+    Object.keys(snap || {}).forEach((k) => {
+      const cur = g.get(k) || []; const ids = new Set(cur.map((d) => d && d.id)); const merged = cur.slice();
+      snap[k].forEach((d) => { if (d && d.id && !ids.has(d.id)) { merged.push(d); added++; } });
+      if (merged.length !== cur.length) g.set(k, merged);
+    });
+    return added;
+  }
   /* بعد أي تبديل هوية أو سحب من السيرفر: الشارت يقرا الرسومات من جديد */
   function reloadDrawings() {
     try {
@@ -585,7 +600,8 @@
     ME = user;
     if (tok) setToken(tok);
     identity(user.id);          /* v147: المفاتيح بقت تحت الحساب ده */
-    claimGuest();               /* v147: رسومات الزائر تتنقل مرة واحدة للحساب */
+    const _moved = claimGuest();   /* v147: رسومات الزائر تتنقل مرة واحدة للحساب */
+    const _snap = _moved ? snapDr() : null;   /* v167: نحتفظ بيها قبل السحب */
     try { sessionStorage.removeItem('smcc:idrl'); } catch (e) {}
     loadVersions();
     paintChrome();
@@ -593,6 +609,12 @@
     /* v151: السحب الأول — بيعبّي خريطة النسخ من السيرفر، وبعدها بيرفع السجلات المحلية
        اللي السيرفر ما يعرفهاش. الرفع قبل السحب كان بيبعت version:0 فالسيرفر يعتبرها تعارض. */
     try { await pull(true); } catch (e) {}
+    if (_snap) {
+      try {
+        const added = restoreDr(_snap);
+        if (added > 0) { await push(); toast2('رسوماتك اللي عملتها كزائر انتقلت لحسابك (' + added + ')'); reloadDrawings(); }
+      } catch (e) {}
+    }
     if (tab === 'register') {
       setTimeout(() => {
         openAccount(verifyMail === 'sent'
