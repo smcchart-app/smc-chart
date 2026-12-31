@@ -445,14 +445,15 @@
     if (!ME && !localStorage.getItem('smcc:_acctBarHide')) {
       if (!bar) {
         bar = el('div', { id: 'acctBar' });
-        const top = document.getElementById('top');
-        top.parentNode.insertBefore(bar, top.nextSibling);
+        const slot = document.getElementById('acctSlot'), top = document.getElementById('top');
+        if (slot) slot.appendChild(bar); else top.parentNode.insertBefore(bar, top.nextSibling);
         bar.innerHTML = '<span>كزائر: ترسم <b>٣ رسومات</b> وتشغّل <b>مؤشر واحد</b>. <b>سجّل دخول مجانًا</b> وتاخد ١٠ رسومات و٣ مؤشرات، ورسوماتك بتنتقل معاك.</span><span class="ab-sp"></span><button type="button" id="abGo">تسجيل الدخول</button><button type="button" class="ab-x" id="abX" title="إخفاء">✕</button>';
         bar.querySelector('#abGo').onclick = () => openAuth('login');
-        bar.querySelector('#abX').onclick = () => { localStorage.setItem('smcc:_acctBarHide', '1'); bar.hidden = true; };
+        bar.querySelector('#abX').onclick = () => { localStorage.setItem('smcc:_acctBarHide', '1'); bar.hidden = true; document.documentElement.classList.remove('smcc-guest'); };
       }
       bar.hidden = false;
-    } else if (bar) bar.hidden = true;
+      document.documentElement.classList.add('smcc-guest');
+    } else { if (bar) bar.hidden = true; document.documentElement.classList.remove('smcc-guest'); }
   }
 
   /* ------------------------------------------------------------------ modals */

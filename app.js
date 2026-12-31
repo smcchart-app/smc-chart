@@ -433,6 +433,14 @@ class Pane {
       if (!r.candles.length) throw new Error('لا توجد بيانات');
       clearBadSym(this.sym);
       this.applyData(r, view, keepView);
+      /* v178: أول رسم للشارت — بنشيل غطاء التحميل ونبدأ تحميل باقي الوحدات بعده */
+      try {
+        if (!window.__smccReady) {
+          window.__smccReady = 1;
+          document.documentElement.classList.remove('smcc-boot');
+          window.dispatchEvent(new Event('smcc:chart-ready'));
+        }
+      } catch (e) {}
     } catch (e) {
       if (tok !== this._tok) return;
       if (navigator.onLine !== false && this.sym.k === 'c' && !this.rp) markBadSym(this.sym);

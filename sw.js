@@ -1,6 +1,6 @@
 /* v149: نسخة واحدة متسقة لكل الملفات — كاش باسم الإصدار، والملفات بتتطلب بنفس ?v،
    والكاش القديم بيتمسح في activate مع skipWaiting + clients.claim، والسو بيقول نسخته للصفحة. */
-const V='smcc-v177';
+const V='smcc-v179';
 const SHELL=['./','index.html','style.css?v=153','lib.js?v=153','smc.js?v=153','app.js?v=153','dtext.js?v=153','drtpl.js?v=153','market-status.js?v=153','ind2.js?v=153','ind2ui.js?v=153','ind3.js?v=153','ind4.js?v=153','lightweight-charts.js?v=153','upd.js?v=153','auth.js?v=153','manifest.webmanifest','icon-192.png','tvbar.js?v=153','nav.js?v=153','ctype.js?v=153','dbar.js?v=153','sync.js?v=153'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then((c)=>Promise.all(SHELL.map((u)=>fetch(u,{cache:'no-cache'}).then((r)=>{if(!r.ok)throw new Error('fetch '+u);return c.put(u,r)})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()).then(()=>self.clients.matchAll().then((cs)=>cs.forEach((c)=>c.postMessage({type:'smcc-version',v:V})))))});
