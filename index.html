@@ -8,18 +8,29 @@
 <!-- TradingView Lightweight Charts™ Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/ -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=186">
-<script>/* v180: ابدأ طلب الشموع الأول قبل أي JS — أسرع طريق لأول رسم */
+
+<link rel="stylesheet" href="style.css?v=189">
+<script>/* v187: bootstrap — طلب الشموع الأول يبدأ هنا فورًا (مش بعد تحميل app.js)، والتطبيق بيستهلك نفس الـpromise.
+   كمان preload لمكتبة الشارت وapp.js بـfetchpriority عالي بدل manualChunks (المشروع مافيهوش bundler). */
 (function(){try{
   var uid=localStorage.getItem('smcc:_uid')||'';
   var raw=localStorage.getItem(uid?('smcc:_u:'+uid+':cfg'):'smcc:_g:cfg');
-  var sym='BTCUSDT', tf='4h';
+  var sym='BTCUSDT', tf='1h';
   try{var a=JSON.parse(raw);var s0=a&&a[0]&&a[0].sym;if(s0){sym=(s0.s||s0)||sym;}if(a&&a[0]&&a[0].tf)tf=a[0].tf;}catch(e){}
   var h=document.createElement('link');h.rel='preconnect';h.href='https://data-api.binance.vision';h.crossOrigin='anonymous';document.head.appendChild(h);
-  var p=document.createElement('link');p.rel='preload';p.as='fetch';p.crossOrigin='anonymous';
-  p.href='https://data-api.binance.vision/api/v3/klines?symbol='+encodeURIComponent(sym)+'&interval='+encodeURIComponent(tf)+'&limit=500';
-  document.head.appendChild(p);
-  window.__smcFirstQ=p.href;
+  /* preload للمكتبة وapp.js — أسرع من انتظار البارس */
+  try{
+    var l1=document.createElement('link');l1.rel='preload';l1.as='script';l1.fetchPriority='high';l1.href='lightweight-charts.js?v=189';document.head.appendChild(l1);
+    var l2=document.createElement('link');l2.rel='preload';l2.as='script';l2.fetchPriority='high';l2.href='app.js?v=189';document.head.appendChild(l2);
+  }catch(e){}
+  var path='/api/v3/klines?symbol='+encodeURIComponent(sym)+'&interval='+encodeURIComponent(tf)+'&limit=500';
+  var hosts=['https://data-api.binance.vision','https://api.binance.com'];
+  function go(i){
+    if(i>=hosts.length) return Promise.resolve(null);
+    return fetch(hosts[i]+path,{mode:'cors'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(d){ return d || go(i+1); });
+  }
+  window.__smcKl={ sym:sym, tf:tf, p:go(0) };
+  window.__smcFirstQ=hosts[0]+path;
 }catch(e){}})();
 </script>
 <script>/* v178: غطاء تحميل — بيمنع أي عنصر عائم يظهر قبل ما الشارت يجهز */document.documentElement.className+=' smcc-boot';try{if(!localStorage.getItem('smcc:_uid'))document.documentElement.classList.add('smcc-guest');}catch(e){}
@@ -110,23 +121,17 @@ body.light #moreMenu{background:#fff;border-color:#e0e3eb}
 </div>
 <div id="modal" hidden><div class="box" id="modalBox"></div></div>
 <div id="toast"></div>
-<script defer fetchpriority="high" src="lightweight-charts.js?v=186"></script>
-<script defer src="smc.js?v=186"></script>
-<script defer src="lib.js?v=186"></script>
-<script defer fetchpriority="high" src="app.js?v=186"></script>
-<script defer src="ctype.js?v=186"></script>
-<script defer src="ind2.js?v=186"></script>
+<script defer fetchpriority="high" src="lightweight-charts.js?v=189"></script>
+<script defer src="smc.js?v=189"></script>
+<script defer src="lib.js?v=189"></script>
+<script defer fetchpriority="high" src="app.js?v=189"></script>
+<script defer src="ctype.js?v=189"></script>
+<script defer src="ind2.js?v=189"></script>
 
 
 
 
-
-
-
-
-
-
-<script defer src="upd.js?v=186"></script>
+<script defer src="upd.js?v=189"></script>
 
 <script>/* v143: شريط أدوات الرسم العائم + البار السفلي والشاشات */
    /* v130: التحميل بعد أول رسم بقى متوازي بدل سلسلة (كان ٢٦ ملف ورا بعض، كل واحد مستني اللي قبله).
@@ -134,8 +139,8 @@ body.light #moreMenu{background:#fff;border-color:#e0e3eb}
    والملفات الثقيلة اللي مش لازمة للشارت (المحادثة، السكانر، المصادقة) بتتأجل لوقت الخمول. */
 function __smccStartQ(){
 if(window.__smccQ){return;}window.__smccQ=1;   /* v186: مرة واحدة بس — كان بيتنادى مرتين (تايمر + حدث) فالوحدات تتحمّل مرتين وزرّين toolsTog يتكرروا */
-var Q=["market-status.js?v=186","ind2ui.js?v=186","ind3.js?v=186","ind4.js?v=186","tvbar.js?v=186","nav.js?v=186","tester.js?v=186","master.js?v=186","sltp.js?v=186","pattern.js?v=186","avwap.js?v=186","fav.js?v=186","sync.js?v=186","tuck.js?v=186","menu.js?v=186","theme.js?v=186","watch.js?v=186","axes.js?v=186","unhalt.js?v=186","hl.js?v=186","dbar.js?v=186","dtext.js?v=186","drtpl.js?v=186","wfilter.js?v=186","cdown.js?v=186","deadui.js?v=186"];
-var LATE=["aichat.js?v=186","scan.js?v=186","scanhl.js?v=186","sharex.js?v=186","zoneai.js?v=186","auth.js?v=186","topbar.js?v=186","plans.js?v=186"];
+var Q=["market-status.js?v=189","ind2ui.js?v=189","ind3.js?v=189","ind4.js?v=189","tvbar.js?v=189","nav.js?v=189","tester.js?v=189","master.js?v=189","sltp.js?v=189","pattern.js?v=189","avwap.js?v=189","fav.js?v=189","sync.js?v=189","tuck.js?v=189","menu.js?v=189","theme.js?v=189","watch.js?v=189","axes.js?v=189","unhalt.js?v=189","hl.js?v=189","dbar.js?v=189","dtext.js?v=189","drtpl.js?v=189","wfilter.js?v=189","cdown.js?v=189","deadui.js?v=189"];
+var LATE=["aichat.js?v=189","scan.js?v=189","scanhl.js?v=189","sharex.js?v=189","zoneai.js?v=189","auth.js?v=189","topbar.js?v=189","plans.js?v=189"];
 function par(list,cb){var left=list.length;if(!left){if(cb)cb();return;}list.forEach(function(u){var s=document.createElement("script");s.src=u;s.async=false;s.onload=s.onerror=function(){if(--left<=0&&cb)cb();};document.body.appendChild(s);});}
 /* بنستنى أول خمول بعد load: عشان تنزيل الـ٢٠ ملف ما يزاحمش طلب بيانات الشارت (أول شمعة) */
 function idle(fn){if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:800});else setTimeout(fn,400);}

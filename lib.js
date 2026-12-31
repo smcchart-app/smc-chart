@@ -200,7 +200,14 @@ async function loadCandlesRaw(sym, tf, before) {
     }
     let q = `/api/v3/klines?symbol=${sym.s}&interval=${iv}&limit=${lim}`;
     if (before) q += `&endTime=${before * 1000 - 1}`;
-    const cs = parseK(await binGet(q));
+    /* v187: نستهلك طلب الـbootstrap اللي بدأ في index.html قبل تحميل أي JS — نفس الرمز/الفريم بس */
+    let raw = null;
+    if (!before && typeof window !== 'undefined' && window.__smcKl && window.__smcKl.p && window.__smcKl.sym === sym.s && window.__smcKl.tf === tf) {
+      /* v189: لو طلب الـbootstrap اتعلّق، ما نستناهوش أكتر من ٣.٥ ثانية — نروح لطلبنا العادي بمهلته وretries */
+      try { raw = await Promise.race([window.__smcKl.p, new Promise((r) => setTimeout(() => r(null), 3500))]); } catch (e) { raw = null; }
+      window.__smcKl = null;
+    }
+    const cs = parseK(raw || await binGet(q));
     return { candles: AGR[tf] ? aggC(cs, TFS[tf]) : cs };
   }
   if (before) return { candles: [] };

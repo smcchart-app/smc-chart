@@ -1,7 +1,9 @@
 /* v149: نسخة واحدة متسقة لكل الملفات — كاش باسم الإصدار، والملفات بتتطلب بنفس ?v،
    والكاش القديم بيتمسح في activate مع skipWaiting + clients.claim، والسو بيقول نسخته للصفحة. */
-const V='smcc-v186';
-const SHELL=['./','index.html','style.css?v=153','lib.js?v=153','smc.js?v=153','app.js?v=153','dtext.js?v=153','drtpl.js?v=153','market-status.js?v=153','ind2.js?v=153','ind2ui.js?v=153','ind3.js?v=153','ind4.js?v=153','lightweight-charts.js?v=153','upd.js?v=153','auth.js?v=153','manifest.webmanifest','icon-192.png','tvbar.js?v=153','nav.js?v=153','ctype.js?v=153','dbar.js?v=153','sync.js?v=153'];
+const V='smcc-v189';
+/* v188: الإصدار بقى مصدر واحد — كان مكتوب 'v169' بثابت فكل طلب ?v=188 كان بيتجاهل الكاش، والـprecache كان بيفضل على ?v=153 فماكانش بيتستخدم أبدًا */
+const VER='v'+V.replace('smcc-v','');
+const SHELL=['./','index.html','style.css?'+VER,'lib.js?'+VER,'smc.js?'+VER,'app.js?'+VER,'dtext.js?'+VER,'drtpl.js?'+VER,'market-status.js?'+VER,'ind2.js?'+VER,'ind2ui.js?'+VER,'ind3.js?'+VER,'ind4.js?'+VER,'lightweight-charts.js?'+VER,'upd.js?'+VER,'auth.js?'+VER,'manifest.webmanifest','icon-192.png','tvbar.js?'+VER,'nav.js?'+VER,'ctype.js?'+VER,'dbar.js?'+VER,'sync.js?'+VER];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then((c)=>Promise.all(SHELL.map((u)=>fetch(u,{cache:'no-cache'}).then((r)=>{if(!r.ok)throw new Error('fetch '+u);return c.put(u,r)})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()).then(()=>self.clients.matchAll().then((cs)=>cs.forEach((c)=>c.postMessage({type:'smcc-version',v:V})))))});
 self.addEventListener('message',(e)=>{const d=e.data||{};if(d.type==='smcc-who'){const r=e.source;if(r&&r.postMessage)r.postMessage({type:'smcc-version',v:V})}else if(d.type==='smcc-skip'){self.skipWaiting()}});
@@ -11,7 +13,7 @@ self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/api/')||u.pathname.startsWith('/app/'))return;
   const path=u.pathname==='/'?'./':u.pathname.replace(/^\//,'');
-  const reqVer=verOf(u), swVer='v169';
+  const reqVer=verOf(u), swVer=VER;
   if(e.request.mode==='navigate'){
     e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{const c=r.clone();caches.open(V).then(x=>x.put('./',c));return r}).catch(()=>caches.match('./')));
     return;
