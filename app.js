@@ -34,7 +34,19 @@ window.__smcCanDraw = function (pane) {
     }
     if (!loggedIn) {
       var g = window.__smcPlanLimits();
-      var n = (p.drawings || []).filter(function (d) { return !d._deleted; }).length;
+      /* v176: الحد للزائر على كل الرموز مع بعض، مش لكل رمز لوحده */
+      var n = 0, okSum = false;
+      try {
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (/^smcc:_g:dr:/.test(k)) {
+            var v = JSON.parse(localStorage.getItem(k) || '[]');
+            n += (v || []).filter(function (d) { return d && !d._deleted; }).length;
+            okSum = true;
+          }
+        }
+      } catch (e) { okSum = false; }
+      if (!okSum) n = (p.drawings || []).filter(function (d) { return !d._deleted; }).length;
       if (n >= g.drawings) { window.__smcGuestWall && window.__smcGuestWall(); return false; }
       return true;
     }

@@ -3,7 +3,7 @@
    - تسجيل/دخول بالإيميل (و٢FA للأدمن)، تأكيد، استعادة، تصدير، حذف
    - مزامنة لكل سجل: المفضلة، الرسومات (سجل لكل رسمة)، الإعدادات، التنبيهات
    - تعارض: السيرفر بياخد نسخة أعلى. في الرسومات بنحتفظ بالنسختين.
-   - الزائر: يفتح الشارت ويغيّر الرمز والفريم؛ الرسم والحفظ للمسجلين.
+   - الزائر: يفتح الشارت ويغيّر الرمز والفريم، ويرسم لحد ٣ رسومات ومؤشر واحد (v175).
    - بيانات كل مستخدم معزولة محليًا تحت smcc:_u:<id>:* — الخروج بيحفظ نسخة
      المستخدم ويمسح المحلي بعد ما يتأكد إن كل حاجة اترفعت.
    ========================================================================== */
@@ -447,7 +447,7 @@
         bar = el('div', { id: 'acctBar' });
         const top = document.getElementById('top');
         top.parentNode.insertBefore(bar, top.nextSibling);
-        bar.innerHTML = '<span>الشارت مفتوح لك كزائر — <b>سجّل دخول مجانًا</b> عشان ترسم وتحفظ شغلك ويتزامن بين أجهزتك.</span><span class="ab-sp"></span><button type="button" id="abGo">تسجيل الدخول</button><button type="button" class="ab-x" id="abX" title="إخفاء">✕</button>';
+        bar.innerHTML = '<span>كزائر: ترسم <b>٣ رسومات</b> وتشغّل <b>مؤشر واحد</b>. <b>سجّل دخول مجانًا</b> وتاخد ١٠ رسومات و٣ مؤشرات، ورسوماتك بتنتقل معاك.</span><span class="ab-sp"></span><button type="button" id="abGo">تسجيل الدخول</button><button type="button" class="ab-x" id="abX" title="إخفاء">✕</button>';
         bar.querySelector('#abGo').onclick = () => openAuth('login');
         bar.querySelector('#abX').onclick = () => { localStorage.setItem('smcc:_acctBarHide', '1'); bar.hidden = true; };
       }
@@ -515,7 +515,7 @@
       <div class="aw-tabs"><button data-t="login">دخول</button><button data-t="register">حساب جديد</button></div>
       <div id="awPane"></div>
       <div class="aw-msg"></div>
-      <div class="aw-meta">الرسم والحفظ والمزامنة للمسجلين. الشارت والأسعار مفتوحة للزائر.</div>`);
+      <div class="aw-meta">الزائر: ٣ رسومات ومؤشر واحد. الحساب المجاني: ١٠ رسومات و٣ مؤشرات ومزامنة بين الأجهزة.</div>`);
     show(w);
     const pane = w.querySelector('#awPane');
     const setTab = (t) => {
@@ -753,20 +753,8 @@
   }
 
   /* ------------------------------------------------------------------ gates */
-  function installGates() {
-    if (typeof window.setTool === 'function') {
-      const _st = window.setTool;
-      window.setTool = function (t) {
-        if (t && t !== 'select' && !ME) {
-          /* v153: تنبيه صغير بدل نافذة كاملة — ونضيء زر الحساب */
-          toast2('الرسم للمسجلين — دوس 👤 فوق وسجّل دخول مجانًا');
-          try { const b = document.getElementById('acctBtn'); if (b) { b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 3000); } } catch (e) {}
-          return;
-        }
-        return _st.apply(this, arguments);
-      };
-    }
-  }
+  /* v175: القفل القديم للزائر اتشال — الزائر بيرسم لحد حدّ الـ٣ (plans.json) والحد هو اللي بيوقفه */
+  function installGates() {}
 
   /* ------------------------------------------------------------------ boot */
   async function boot() {
