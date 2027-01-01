@@ -113,8 +113,26 @@ function normInd() {
   const I = S.ind || (S.ind = {});
   I.c = I.c || {};
   for (const k in IDEF) I.c[k] = Object.assign({}, IDEF[k], I.c[k] || {});
-  if (!Array.isArray(I.ma)) I.ma = [{ on: true, type: 'ema', len: 50, color: '#f7a600' }];
-  I.ma.forEach((m) => { if (m && m.w == null) m.w = 1.5; });
+  /* v198: أي رقم فاضي أو مش رقم بيرجع للافتراضي (كان ممكن يوصل '' من إعدادات قديمة أو من المزامنة) */
+  for (const k in IDEF) { const q = I.c[k], d = IDEF[k]; for (const f in d) { const dv = d[f]; if (typeof dv === 'number') { const v = +q[f]; if (q[f] === '' || q[f] == null || !isFinite(v) || v <= 0) q[f] = dv; } else if (typeof dv === 'string' && (typeof q[f] !== 'string' || !q[f])) q[f] = dv; } }
+  /* v198: تطبيع كل متوسط — النوع والفترة واللون لازم يكونوا موجودين، عشان الشيب ما يكتبش «EMA undefined» والخط ما يختفيش.
+     الإعدادات القديمة أو الجاية من المزامنة ساعات بتخزّن المتوسط من غير len (أو باسم period القديم). */
+  const maNorm = (m, i) => {
+    const def = MADEF[i] || MADEF[0];
+    const o = (m && typeof m === 'object') ? m : {};
+    const t = String(o.type || def.type).toLowerCase();
+    o.type = (t === 'sma' || t === 'ema') ? t : def.type;
+    let L = +o.len;
+    if (!(L > 0) || !isFinite(L)) L = (+o.period > 0 ? +o.period : def.len);
+    o.len = Math.max(1, Math.min(1000, Math.round(L)));
+    if (!o.color || typeof o.color !== 'string') o.color = def.color;
+    if (o.w == null) o.w = def.w;
+    o.on = !!o.on;
+    return o;
+  };
+  if (!Array.isArray(I.ma)) I.ma = [];
+  { const arr = []; const n = Math.max(3, I.ma.length); for (let i = 0; i < n; i++) arr.push(maNorm(I.ma[i], i)); I.ma = arr; }
+  try { store.set('ind', I); } catch (e) {}
   if (I.p && I.p.boll && !I.c.boll.migrated) { I.c.boll.len = +I.p.boll; I.c.boll.migrated = 1; }
   return I;
 }
@@ -1700,8 +1718,12 @@ function renderPaper(soft) {
 
 Pane.prototype.chips = function () {
   const I = S.ind, box = $('.lg', this.el); if (!box) return; const items = [];
-  I.ma.forEach((m, i) => { if (m.on) items.push([`${(m.type || 'ema').toUpperCase()} ${m.len}`, m.color, () => { m.on = false; }]); });
-  [['vol', 'الفوليوم'], ['boll', 'Bollinger'], ['vwap', 'VWAP'], ['st', 'Supertrend'], ['ich', 'Ichimoku'], ['rsi', 'RSI'], ['macd', 'MACD'], ['stoch', 'Stoch'], ['atr', 'ATR']].forEach(([k, n]) => { if (I[k]) items.push([n, '#8b93a7', () => { I[k] = false; }]); });
+  const C = (I && I.c) || {};
+  /* v198: كل شيب لازم يعرض الاسم والفترة الحقيقية — ممنوع «undefined» لو الإعدادات ناقصة */
+  const gp = (k, f) => { const v = C[k] && +C[k][f]; if (v > 0) return Math.round(v); const dv = IDEF[k] && +IDEF[k][f]; return dv > 0 ? Math.round(dv) : ''; };
+  (I.ma || []).forEach((m, i) => { if (m && m.on) { const t = String(m.type || 'ema').toUpperCase(); const L = +m.len > 0 ? Math.round(+m.len) : ((MADEF[i] || MADEF[0]).len); items.push([t + ' ' + L, m.color || '#8b93a7', () => { m.on = false; }]); } });
+  const pairs = [['vol', 'الفوليوم', null], ['boll', 'Bollinger', () => 'Bollinger ' + gp('boll', 'len')], ['vwap', 'VWAP', null], ['st', 'Supertrend', () => 'Supertrend ' + gp('st', 'len')], ['ich', 'Ichimoku', null], ['rsi', 'RSI', () => 'RSI ' + gp('rsi', 'len')], ['macd', 'MACD', () => 'MACD ' + gp('macd', 'f') + '/' + gp('macd', 's') + '/' + gp('macd', 'sg')], ['stoch', 'Stoch', () => 'Stoch ' + gp('stoch', 'len')], ['atr', 'ATR', () => 'ATR ' + gp('atr', 'len')]];
+  pairs.forEach(([k, n, lab]) => { if (I[k]) items.push([lab ? lab() : n, '#8b93a7', () => { I[k] = false; }]); });
   box.innerHTML = ''; items.forEach(([n, col, off]) => { const b = document.createElement('button'); b.className = 'chip'; b.style.borderColor = col; b.innerHTML = `<i style="background:${col}"></i>${n} <u>✕</u>`; b.onclick = (ev) => { ev.stopPropagation(); off(); saveInd(); S.panes.forEach((p) => { p.refreshInd(); p.sig = null; }); }; box.appendChild(b); });
 };
 { const _ri = Pane.prototype.refreshInd; Pane.prototype.refreshInd = function () { const r = _ri.apply(this, arguments); try { this.chips(); } catch (e) {} return r; }; }

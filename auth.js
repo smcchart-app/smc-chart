@@ -397,7 +397,7 @@
       const box = document.createElement('div');
       box.id = 'mgN';
       box.dir = 'rtl';
-      box.style.cssText = 'position:fixed;z-index:99999;left:8px;right:8px;bottom:14px;background:#17325e;color:#e7ecf7;border:1px solid #2f5aa8;border-radius:10px;padding:10px 12px;font:13px/1.7 Tahoma,Arial,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5);display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+      box.style.cssText = 'position:fixed;z-index:99999;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 16px));box-sizing:border-box;bottom:14px;background:#17325e;color:#e7ecf7;border:1px solid #2f5aa8;border-radius:10px;padding:10px 12px;font:13px/1.7 Tahoma,Arial,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5);display:flex;gap:8px;align-items:center;flex-wrap:wrap';
       const txt = document.createElement('span');
       txt.style.cssText = 'flex:1;min-width:160px';
       txt.textContent = 'اتدمجت ' + merged + ' رسمة من جلسة قديمة على الجهاز' + (over ? (' — عندك ' + over + ' رسمة زيادة عن حد خطتك، هتفضل على الجهاز ده لحد ما ترقّي') : '');
