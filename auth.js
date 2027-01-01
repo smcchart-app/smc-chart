@@ -325,6 +325,53 @@
     });
     return n;
   }
+  /* v196: دمج رسومات الجلسات القديمة (مفاتيح _u:<uid قديم>) في الحساب الحالي —
+     اتحاد بالمُعرِّف، من غير مسح ولا استبدال، والمفاتيح القديمة بتفضل مكانها */
+  function mergeOldNamespaces() {
+    try {
+      const cur = smccNS();
+      if (cur === '_g:') return 0;
+      const uids = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        const m = k && k.match(/^smcc:_u:([^:]+):/);
+        if (m && ('_u:' + m[1] + ':') !== cur) uids[m[1]] = 1;
+      }
+      const srcs = Object.keys(uids);
+      if (!srcs.length) return 0;
+      let merged = 0;
+      srcs.forEach((uid) => {
+        const from = '_u:' + uid + ':';
+        const pre = 'smcc:' + from;
+        const dks = [];
+        for (let j = 0; j < localStorage.length; j++) {
+          const kk = localStorage.key(j);
+          if (kk && kk.indexOf(pre + 'dr:') === 0) dks.push(kk.slice(pre.length));
+        }
+        dks.forEach((dk) => {
+          let oldV = [];
+          try { oldV = JSON.parse(localStorage.getItem(pre + dk) || '[]') || []; } catch (e) { return; }
+          if (!Array.isArray(oldV) || !oldV.length) return;
+          const curK = 'smcc:' + cur + dk;
+          let curV = [];
+          try { curV = JSON.parse(localStorage.getItem(curK) || '[]') || []; } catch (e) { curV = []; }
+          if (!Array.isArray(curV)) curV = [];
+          const ids = {};
+          curV.forEach((d) => { if (d && d.id) ids[d.id] = 1; });
+          let added = 0;
+          oldV.forEach((d) => { if (d && d.id && !ids[d.id]) { curV.push(d); ids[d.id] = 1; added++; } });
+          if (added) { try { localStorage.setItem(curK, JSON.stringify(curV)); } catch (e) {} merged += added; }
+        });
+      });
+      if (merged) {
+        try { window.__smcMergedDrawings = merged; } catch (e) {}
+        try { api('/merge-log', { method: 'POST', body: JSON.stringify({ count: merged, sources: srcs.length }) }); } catch (e) {}
+        try { setTimeout(() => { try { toast('اتدمجت ' + merged + ' رسمة من جلسة قديمة على الجهاز'); } catch (e) {} reloadDrawings(); }, 1200); } catch (e) {}
+      }
+      return merged;
+    } catch (e) { return 0; }
+  }
+
   /* v167: لقطة من رسومات الزائر بعد نقلها للحساب — عشان السحب ما يمسحهاش */
   function snapDr() {
     const ns = smccNS(), g = store.at(ns), out = {};
@@ -628,6 +675,7 @@
     if (tok) setToken(tok);
     identity(user.id);          /* v147: المفاتيح بقت تحت الحساب ده */
     const _moved = claimGuest();   /* v147: رسومات الزائر تتنقل مرة واحدة للحساب */
+    const _merged = mergeOldNamespaces();   /* v196: رسومات الجلسات القديمة على نفس الجهاز */
     const _snap = _moved ? snapDr() : null;   /* v167: نحتفظ بيها قبل السحب */
     try { sessionStorage.removeItem('smcc:idrl'); } catch (e) {}
     loadVersions();
@@ -794,6 +842,8 @@
     if (!ME && SMCC_ID.uid && onceReload('g')) { identity(''); location.reload(); return; }
     if (ME) identity(ME.id);
     migrateLegacy();
+    /* v196: دمج رسومات الجلسات القديمة على نفس الجهاز — لكل من عنده جلسة مفتوحة كمان، مش وقت الدخول بس */
+    if (ME) { try { mergeOldNamespaces(); } catch (e) {} }
     try { window.__smccPrefs && window.__smccPrefs(); } catch (e) {}
     try { mountChrome(); } catch (e) {}
     if (!ACCOUNTS) { paintChrome(); return; }
