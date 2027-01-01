@@ -340,6 +340,7 @@
       const srcs = Object.keys(uids);
       if (!srcs.length) return 0;
       let merged = 0;
+      const log = {};
       srcs.forEach((uid) => {
         const from = '_u:' + uid + ':';
         const pre = 'smcc:' + from;
@@ -359,18 +360,82 @@
           const ids = {};
           curV.forEach((d) => { if (d && d.id) ids[d.id] = 1; });
           let added = 0;
-          oldV.forEach((d) => { if (d && d.id && !ids[d.id]) { curV.push(d); ids[d.id] = 1; added++; } });
-          if (added) { try { localStorage.setItem(curK, JSON.stringify(curV)); } catch (e) {} merged += added; }
+          const addedIds = [];
+          oldV.forEach((d) => { if (d && d.id && !ids[d.id]) { curV.push(d); ids[d.id] = 1; added++; addedIds.push(d.id); } });
+          if (added) {
+            try { localStorage.setItem(curK, JSON.stringify(curV)); } catch (e) {}
+            merged += added;
+            try { log[dk] = (log[dk] || []).concat(addedIds); } catch (e) {}
+          }
         });
       });
       if (merged) {
         try { window.__smcMergedDrawings = merged; } catch (e) {}
+        try { store.set('_mergeLog', { t: Date.now(), added: log }); } catch (e) {}   /* v197: عشان نقدر نتراجع */
         try { api('/merge-log', { method: 'POST', body: JSON.stringify({ count: merged, sources: srcs.length }) }); } catch (e) {}
-        try { setTimeout(() => { try { toast('اتدمجت ' + merged + ' رسمة من جلسة قديمة على الجهاز'); } catch (e) {} reloadDrawings(); }, 1200); } catch (e) {}
+        try { setTimeout(() => { try { mergeNotice(merged); } catch (e) {} reloadDrawings(); }, 1200); } catch (e) {}
       }
       return merged;
     } catch (e) { return 0; }
   }
+
+  /* v197: رسالة الدمج + زرار تراجع + تنبيه لو الرسومات زيادة عن حد الخطة */
+  function mergeNotice(merged) {
+    let total = 0;
+    try {
+      const ns = smccNS(), pre = 'smcc:' + ns;
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || k.indexOf(pre + 'dr:') !== 0) continue;
+        try { const a = JSON.parse(localStorage.getItem(k) || '[]'); if (Array.isArray(a)) total += a.length; } catch (e) {}
+      }
+    } catch (e) {}
+    const lim = (window.SMCPLAN && window.SMCPLAN.limits && typeof window.SMCPLAN.limits.drawings === 'number') ? window.SMCPLAN.limits.drawings : null;
+    const over = lim != null && total > lim ? (total - lim) : 0;
+    try {
+      const old = document.getElementById('mgN'); if (old) old.remove();
+      const box = document.createElement('div');
+      box.id = 'mgN';
+      box.dir = 'rtl';
+      box.style.cssText = 'position:fixed;z-index:99999;left:8px;right:8px;bottom:14px;background:#17325e;color:#e7ecf7;border:1px solid #2f5aa8;border-radius:10px;padding:10px 12px;font:13px/1.7 Tahoma,Arial,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5);display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+      const txt = document.createElement('span');
+      txt.style.cssText = 'flex:1;min-width:160px';
+      txt.textContent = 'اتدمجت ' + merged + ' رسمة من جلسة قديمة على الجهاز' + (over ? (' — عندك ' + over + ' رسمة زيادة عن حد خطتك، هتفضل على الجهاز ده لحد ما ترقّي') : '');
+      const un = document.createElement('button');
+      un.type = 'button';
+      un.textContent = 'تراجع';
+      un.style.cssText = 'flex:none;background:transparent;color:#9ecbff;border:1px solid #3f6fb5;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer';
+      un.onclick = () => { const n = undoMerge(); try { box.remove(); } catch (e) {} try { toast(n ? ('اتشال ' + n + ' رسمة — رجعنا لحالة ما قبل الدمج') : 'مفيش حاجة تتشال'); } catch (e) {} reloadDrawings(); };
+      const x = document.createElement('button');
+      x.type = 'button'; x.textContent = '✕';
+      x.style.cssText = 'flex:none;background:transparent;color:#9aa4b8;border:0;font:inherit;cursor:pointer';
+      x.onclick = () => { try { box.remove(); } catch (e) {} };
+      box.appendChild(txt); box.appendChild(un); box.appendChild(x);
+      document.body.appendChild(box);
+      setTimeout(() => { try { box.remove(); } catch (e) {} }, 20000);
+    } catch (e) {}
+  }
+  /* v197: تراجع — بنشيل بس المُعرّفات اللي الدمج ضافها، والمفاتيح القديمة زي ما هي */
+  function undoMerge() {
+    let removed = 0;
+    try {
+      const rec = store.get('_mergeLog', null);
+      if (!rec || !rec.added) return 0;
+      Object.keys(rec.added).forEach((dk) => {
+        const ids = rec.added[dk] || [];
+        if (!ids.length) return;
+        let cur = [];
+        try { cur = store.get(dk, []) || []; } catch (e) { cur = []; }
+        if (!Array.isArray(cur)) return;
+        const set = new Set(ids);
+        const next = cur.filter((d) => !(d && set.has(d.id)));
+        if (next.length !== cur.length) { removed += cur.length - next.length; store.set(dk, next); }
+      });
+      store.del('_mergeLog');
+    } catch (e) {}
+    return removed;
+  }
+  window.__smcUndoMerge = undoMerge;
 
   /* v167: لقطة من رسومات الزائر بعد نقلها للحساب — عشان السحب ما يمسحهاش */
   function snapDr() {
