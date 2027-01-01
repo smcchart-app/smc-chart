@@ -114,6 +114,8 @@
     if (key === 'watch') return 'watchlist';
     if (key === 'alerts') return 'alerts';
     if (key.indexOf('dr:') === 0) return 'drawings';
+    /* v195: كاش الشموع (cnd:) وأي كاش محلي مايتزامنش — كان بيتبعت كإعدادات وبيخلي الدفعة تعدّي 400KB فتضيع الرسومات معاها */
+    if (key.indexOf('cnd:') === 0 || key.indexOf('_cache') === 0) return null;
     if (key.charAt(0) === '_' || key.indexOf(UID_DELIM) === 0) return null;
     return 'settings';
   }
@@ -132,7 +134,10 @@
     if (!todo.length) return true;
     todo.forEach((b) => { delete dirty[b]; });
     const records = [];
-    todo.forEach((b) => collectRecords(b).forEach((r) => {
+    todo.forEach((b) => collectRecords(b).filter((r) => {
+      /* v195: أي سجل أكبر من ٣٠KB مايتبعتش — بيفشّل الدفعة كلها */
+      try { return JSON.stringify(r.payload == null ? null : r.payload).length <= 30000; } catch (e) { return false; }
+    }).forEach((r) => {
       const v = versions[recKey(r)];
       records.push(Object.assign({ version: v || 0 }, r));
     }));
@@ -232,8 +237,8 @@
         if (r.deleted) { if (i >= 0) list.splice(i, 1); }
         else if (i >= 0) list[i] = r.payload; else list.push(r.payload);
         store.set('dr:' + r.sym, list);
-      } else if (r.bucket === 'settings' && r.payload !== null && r.payload !== undefined) {
-        store.set(r.key, r.payload);
+      } else if (r.bucket === 'settings' && r.payload !== null && r.payload !== undefined && String(r.key || '').indexOf('cnd:') !== 0) {
+        store.set(r.key, r.payload);   /* v195: كاش الشموع القديم اللي على السيرفر ماينزلش */
       }
     } finally { suppress--; }
   }

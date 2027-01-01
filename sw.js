@@ -1,6 +1,6 @@
 /* v149: نسخة واحدة متسقة لكل الملفات — كاش باسم الإصدار، والملفات بتتطلب بنفس ?v،
    والكاش القديم بيتمسح في activate مع skipWaiting + clients.claim، والسو بيقول نسخته للصفحة. */
-const V='smcc-v194';
+const V='smcc-v195';
 /* v188: الإصدار بقى مصدر واحد — كان مكتوب 'v169' بثابت فكل طلب ?v=188 كان بيتجاهل الكاش، والـprecache كان بيفضل على ?v=153 فماكانش بيتستخدم أبدًا */
 const VER='v'+V.replace('smcc-v','');
 const SHELL=['./','index.html','style.css?'+VER,'lib.js?'+VER,'smc.js?'+VER,'app.js?'+VER,'dtext.js?'+VER,'drtpl.js?'+VER,'market-status.js?'+VER,'ind2.js?'+VER,'ind2ui.js?'+VER,'ind3.js?'+VER,'ind4.js?'+VER,'lightweight-charts.js?'+VER,'upd.js?'+VER,'auth.js?'+VER,'manifest.webmanifest','icon-192.png','tvbar.js?'+VER,'nav.js?'+VER,'ctype.js?'+VER,'dbar.js?'+VER,'sync.js?'+VER];
