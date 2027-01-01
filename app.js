@@ -108,7 +108,18 @@ const IDEF = {
 };
 const MADEF = [{ type: 'ema', len: 50, color: '#f7a600', w: 1.5 }, { type: 'sma', len: 200, color: '#e91e63', w: 1.5 }, { type: 'sma', len: 20, color: '#00bcd4', w: 1.5 }];
 const SDEF = { cb: '#26a69a', cr: '#ef5350', ce: '#f7c948', cg: '#ffb300', fvgA: 0.13, obA: 0.2, lw: 1, labels: true };
-(function () { const I = S.ind; I.c = I.c || {}; for (const k in IDEF) I.c[k] = Object.assign({}, IDEF[k], I.c[k] || {}); I.ma.forEach((m, i) => { if (m.w == null) m.w = 1.5; }); if (I.p && I.p.boll && !I.c.boll.migrated) { I.c.boll.len = +I.p.boll; I.c.boll.migrated = 1; } S.smc = Object.assign({}, SDEF, S.smc); })();
+/* v194: تطبيع إعدادات المؤشرات — أي مفتاح ناقص (زي c) بياخد الافتراضي، عشان إعدادات قديمة أو جاية من المزامنة ما تكسرش الشارت */
+function normInd() {
+  const I = S.ind || (S.ind = {});
+  I.c = I.c || {};
+  for (const k in IDEF) I.c[k] = Object.assign({}, IDEF[k], I.c[k] || {});
+  if (!Array.isArray(I.ma)) I.ma = [{ on: true, type: 'ema', len: 50, color: '#f7a600' }];
+  I.ma.forEach((m) => { if (m && m.w == null) m.w = 1.5; });
+  if (I.p && I.p.boll && !I.c.boll.migrated) { I.c.boll.len = +I.p.boll; I.c.boll.migrated = 1; }
+  return I;
+}
+window.__smcNormInd = normInd;
+(function () { normInd(); S.smc = Object.assign({}, SDEF, S.smc); })();
 const hexA = (h, a) => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h || ''); return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : h; };
 { const v = store.get('subH', 0); if (v) { S.subH = v; document.documentElement.style.setProperty('--subh', v + 'px'); } }
 const saveInd = () => store.set('ind', S.ind), saveSmc = () => store.set('smc', S.smc);
@@ -621,7 +632,7 @@ class Pane {
   }
   price(p) { S.last[symKey(this.sym)] = p; checkAlerts(symKey(this.sym), p); paperTick(); this.head(false); }
   async pollStock() { if (!this.alive) return; try { const r = await loadCandles(this.sym, this.tf); if (!this.alive) return; if (r.candles.length) { this.raw = r.candles; this.data = this.applyCtype(this.raw); this.series.setData(this.data); this.refreshAll(); this.price(this.raw[this.raw.length - 1].close); this.pollFail = 0; } else { this.pollFail = Date.now(); } } catch (e) { this.pollFail = Date.now(); } }
-  volPt(c) { const v = S.ind.c.vol; const vol = Math.max(0, Math.min(+c.volume || 0, 1e13)); return { time: c.time, value: vol, color: hexA(c.close >= c.open ? v.up : v.dn, v.a) }; }
+  volPt(c) { const v = (S.ind && S.ind.c && S.ind.c.vol) || IDEF.vol; const vol = Math.max(0, Math.min(+c.volume || 0, 1e13)); return { time: c.time, value: vol, color: hexA(c.close >= c.open ? v.up : v.dn, v.a) }; }
 
   /* ---- indicators ---- */
   refreshInd() {
@@ -1385,7 +1396,7 @@ window.__smccPrefs = function () {
   try {
     S.magnet = store.get('magnet', S.magnet);
     S.color = store.get('color', S.color);
-    S.ind = store.get('ind', S.ind);
+    S.ind = store.get('ind', S.ind); normInd();   /* v194: تطبيع بعد أي قراءة من التخزين */
     S.smc = store.get('smc', S.smc);
     S.watch = store.get('watch', S.watch);
     S.alerts = store.get('alerts', S.alerts);

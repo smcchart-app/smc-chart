@@ -138,7 +138,18 @@
     }));
     if (!records.length) return true;
     const r = await api('/sync', { method: 'PUT', body: { records } });
-    if (!r.ok) { todo.forEach((b) => { dirty[b] = 1; }); setSyncState('تعذر الحفظ — هيعيد المحاولة'); return false; }
+    if (!r.ok) {
+      /* v194: حد الخطة رسالة مفهومة، ومفيش إعادة محاولة عبثية */
+      if (r.j && r.j.error === 'plan_limit') {
+        const m = r.j.message || 'وصلت حد خطتك';
+        try { toast(m); } catch (e) {}
+        setSyncState(m);
+        return false;
+      }
+      todo.forEach((b) => { dirty[b] = 1; });
+      setSyncState('تعذر الحفظ — هيعيد المحاولة');
+      return false;
+    }
     clearTombs(records);
     const conflicts = [];
     (r.j.results || []).forEach((res) => {
