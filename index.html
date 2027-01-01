@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 
-<link rel="stylesheet" href="style.css?v=191">
+<link rel="stylesheet" href="style.css?v=193">
 <script>/* v187: bootstrap — طلب الشموع الأول يبدأ هنا فورًا (مش بعد تحميل app.js)، والتطبيق بيستهلك نفس الـpromise.
    كمان preload لمكتبة الشارت وapp.js بـfetchpriority عالي بدل manualChunks (المشروع مافيهوش bundler). */
 (function(){try{
@@ -20,8 +20,8 @@
   var h=document.createElement('link');h.rel='preconnect';h.href='https://data-api.binance.vision';h.crossOrigin='anonymous';document.head.appendChild(h);
   /* preload للمكتبة وapp.js — أسرع من انتظار البارس */
   try{
-    var l1=document.createElement('link');l1.rel='preload';l1.as='script';l1.fetchPriority='high';l1.href='lightweight-charts.js?v=191';document.head.appendChild(l1);
-    var l2=document.createElement('link');l2.rel='preload';l2.as='script';l2.fetchPriority='high';l2.href='app.js?v=191';document.head.appendChild(l2);
+    var l1=document.createElement('link');l1.rel='preload';l1.as='script';l1.fetchPriority='high';l1.href='lightweight-charts.js?v=193';document.head.appendChild(l1);
+    var l2=document.createElement('link');l2.rel='preload';l2.as='script';l2.fetchPriority='high';l2.href='app.js?v=193';document.head.appendChild(l2);
   }catch(e){}
   var path='/api/v3/klines?symbol='+encodeURIComponent(sym)+'&interval='+encodeURIComponent(tf)+'&limit=500';
   var hosts=['https://data-api.binance.vision','https://api.binance.com'];
@@ -32,6 +32,32 @@
   window.__smcKl={ sym:sym, tf:tf, p:go(0) };
   window.__smcFirstQ=hosts[0]+path;
 }catch(e){}})();
+</script>
+<script>/* v193: تسجيل أخطاء المتصفح — بيروح لـ/api/client-error، وبان في مركز التحكم */
+(function(){
+  if (window.__smcErrHook) return; window.__smcErrHook = 1;
+  var sent = {}, n = 0;
+  function send(kind, msg, src, line, stack) {
+    try {
+      msg = String(msg || '').slice(0, 400);
+      if (!msg || sent[msg] || n >= 5) return;
+      sent[msg] = 1; n++;
+      var body = JSON.stringify({ kind: kind, msg: msg, src: String(src || '').slice(0, 250), line: line || 0, stack: String(stack || '').slice(0, 1200), url: location.href.slice(0, 250), ua: navigator.userAgent.slice(0, 180) });
+      if (navigator.sendBeacon) { try { navigator.sendBeacon('/api/client-error', new Blob([body], { type: 'application/json' })); return; } catch (e) {} }
+      fetch('/api/client-error', { method: 'POST', headers: { 'content-type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
+    } catch (e) {}
+  }
+  window.addEventListener('error', function (e) {
+    if (!e) return;
+    var t = e.target;
+    if (t && t !== window && (t.src || t.href)) { send('resource', 'failed: ' + (t.src || t.href), t.src || t.href, 0, ''); return; }
+    send('error', (e.message || 'error'), e.filename, e.lineno, e.error && e.error.stack);
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    send('rejection', (r && (r.message || r)) || 'unhandledrejection', '', 0, r && r.stack);
+  });
+})();
 </script>
 <script>/* v178: غطاء تحميل — بيمنع أي عنصر عائم يظهر قبل ما الشارت يجهز */document.documentElement.className+=' smcc-boot';try{if(!localStorage.getItem('smcc:_uid'))document.documentElement.classList.add('smcc-guest');}catch(e){}
 setTimeout(function(){document.documentElement.classList.remove('smcc-boot');},3000);</script>
@@ -121,17 +147,17 @@ body.light #moreMenu{background:#fff;border-color:#e0e3eb}
 </div>
 <div id="modal" hidden><div class="box" id="modalBox"></div></div>
 <div id="toast"></div>
-<script defer fetchpriority="high" src="lightweight-charts.js?v=191"></script>
-<script defer src="smc.js?v=191"></script>
-<script defer src="lib.js?v=191"></script>
-<script defer fetchpriority="high" src="app.js?v=191"></script>
-<script defer src="ctype.js?v=191"></script>
-<script defer src="ind2.js?v=191"></script>
+<script defer fetchpriority="high" src="lightweight-charts.js?v=193"></script>
+<script defer src="smc.js?v=193"></script>
+<script defer src="lib.js?v=193"></script>
+<script defer fetchpriority="high" src="app.js?v=193"></script>
+<script defer src="ctype.js?v=193"></script>
+<script defer src="ind2.js?v=193"></script>
 
 
 
 
-<script defer src="upd.js?v=191"></script>
+<script defer src="upd.js?v=193"></script>
 
 <script>/* v143: شريط أدوات الرسم العائم + البار السفلي والشاشات */
    /* v130: التحميل بعد أول رسم بقى متوازي بدل سلسلة (كان ٢٦ ملف ورا بعض، كل واحد مستني اللي قبله).
@@ -139,8 +165,8 @@ body.light #moreMenu{background:#fff;border-color:#e0e3eb}
    والملفات الثقيلة اللي مش لازمة للشارت (المحادثة، السكانر، المصادقة) بتتأجل لوقت الخمول. */
 function __smccStartQ(){
 if(window.__smccQ){return;}window.__smccQ=1;   /* v186: مرة واحدة بس — كان بيتنادى مرتين (تايمر + حدث) فالوحدات تتحمّل مرتين وزرّين toolsTog يتكرروا */
-var Q=["market-status.js?v=191","ind2ui.js?v=191","ind3.js?v=191","ind4.js?v=191","tvbar.js?v=191","nav.js?v=191","tester.js?v=191","master.js?v=191","sltp.js?v=191","pattern.js?v=191","avwap.js?v=191","fav.js?v=191","sync.js?v=191","tuck.js?v=191","menu.js?v=191","theme.js?v=191","watch.js?v=191","axes.js?v=191","unhalt.js?v=191","hl.js?v=191","dbar.js?v=191","dtext.js?v=191","drtpl.js?v=191","wfilter.js?v=191","cdown.js?v=191","deadui.js?v=191"];
-var LATE=["aichat.js?v=191","scan.js?v=191","scanhl.js?v=191","sharex.js?v=191","zoneai.js?v=191","auth.js?v=191","topbar.js?v=191","plans.js?v=191"];
+var Q=["market-status.js?v=193","ind2ui.js?v=193","ind3.js?v=193","ind4.js?v=193","tvbar.js?v=193","nav.js?v=193","tester.js?v=193","master.js?v=193","sltp.js?v=193","pattern.js?v=193","avwap.js?v=193","fav.js?v=193","sync.js?v=193","tuck.js?v=193","menu.js?v=193","theme.js?v=193","watch.js?v=193","axes.js?v=193","unhalt.js?v=193","hl.js?v=193","dbar.js?v=193","dtext.js?v=193","drtpl.js?v=193","wfilter.js?v=193","cdown.js?v=193","deadui.js?v=193"];
+var LATE=["aichat.js?v=193","scan.js?v=193","scanhl.js?v=193","sharex.js?v=193","zoneai.js?v=193","auth.js?v=193","topbar.js?v=193","plans.js?v=193"];
 function par(list,cb){var left=list.length;if(!left){if(cb)cb();return;}list.forEach(function(u){var s=document.createElement("script");s.src=u;s.async=false;s.onload=s.onerror=function(){if(--left<=0&&cb)cb();};document.body.appendChild(s);});}
 /* بنستنى أول خمول بعد load: عشان تنزيل الـ٢٠ ملف ما يزاحمش طلب بيانات الشارت (أول شمعة) */
 function idle(fn){if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:800});else setTimeout(fn,400);}

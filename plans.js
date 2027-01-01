@@ -131,6 +131,7 @@
       + (can('users') ? '<button data-t="users" class="on">المستخدمون</button>' : '')
       + (can('requests') ? '<button data-t="reqs"' + (can('users') ? '' : ' class="on"') + '>الطلبات</button>' : '')
       + (can('codes') ? '<button data-t="codes">الأكواد</button>' : '')
+      + (can('audit') ? '<button data-t="errors">الأخطاء</button>' : '')
       + (can('audit') ? '<button data-t="log">السجل</button>' : '')
       + '</div>'
       + '<div class="mb" id="pcBody"></div></div>';
@@ -143,10 +144,26 @@
       if (t === 'users') usersTab(body, isAdmin, isOwner);
       else if (t === 'reqs') reqsTab(body, can('requests'));
       else if (t === 'codes') codesTab(body, isAdmin, isOwner);
+      else if (t === 'errors') errorsTab(body);
       else logTab(body);
     }
     tabs.forEach(function (b) { b.onclick = function () { tab(b.dataset.t); }; });
     tab(tabs.length ? tabs[0].dataset.t : 'users');
+  }
+  /* v193: آخر أخطاء المتصفح اللي وصلت للسيرفر */
+  function errorsTab(body) {
+    body.innerHTML = '<div class="pc-mut">بتحمّل…</div>';
+    api('/api/admin/errors').then(function (r) {
+      if (!r.ok) { body.innerHTML = '<div class="pc-mut">' + (r.status === 403 ? 'مش مسموح لك بالصفحة دي' : 'تعذر التحميل') + '</div>'; return; }
+      var L = r.body.errors || [];
+      if (!L.length) { body.innerHTML = '<div class="pc-mut">مفيش أخطاء مسجلة 🎉</div>'; return; }
+      body.innerHTML = L.map(function (e) {
+        var when = String(e.ts || '').replace('T', ' ').slice(0, 16);
+        return '<div class="pc-card" style="padding:9px"><b style="font-size:12px;display:block">' + esc(e.kind || 'error') + ' · ' + esc(when) + '</b>'
+          + '<div class="pc-mut" style="font-size:11.5px;word-break:break-word">' + esc(String(e.msg || '').slice(0, 220)) + '</div>'
+          + '<div class="pc-mut" style="font-size:10.5px;word-break:break-all">' + esc(String(e.src || '').slice(0, 120)) + (e.line ? ':' + e.line : '') + (e.email ? ' · ' + esc(e.email) : '') + '</div></div>';
+      }).join('');
+    });
   }
   function usersTab(body, isAdmin, isOwner) {
     body.innerHTML = '<div class="pc-row2"><input class="pc-in" id="pcQ" placeholder="ابحث بالإيميل"><button class="pc-btn" id="pcQS">بحث</button></div>'
