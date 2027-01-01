@@ -167,6 +167,9 @@
             return '<button class="pc-pill' + (pm[k[0]] ? ' on' : '') + '" data-perm="' + k[0] + '" data-em="' + esc(u.email) + '">' + k[1] + '</button>';
           }).join('') + '</div>' : '';
           var until = u.plan_until ? (' · لحد ' + String(u.plan_until).slice(0, 10)) : '';
+          /* v192: حساب الاختبار متعلّم بوضوح — مايتلخبطش مع حسابات حقيقية */
+          var isTest = /\+smctest@/i.test(u.email || '');
+          if (isTest) until += ' · <span class="pc-badge" style="background:rgba(247,166,0,.18);color:#f7a600;border-color:rgba(247,166,0,.5)">حساب اختبار — متلمسش</span>';
           /* v190: منح يدوي بمدة — للمالك والأدمن */
           var grant = (isAdmin || isOwner) ? ('<div class="pc-row2" style="margin-top:6px">'
             + '<select class="pc-in" data-gplan="' + esc(u.email) + '" style="max-width:90px"><option value="pro">Pro</option><option value="proplus">Pro+</option><option value="basic">أساسية</option></select>'
