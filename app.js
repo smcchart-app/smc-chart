@@ -63,6 +63,21 @@ window.__smcCanIndicator = function () {
     return true;
   } catch (e) { return true; }
 };
+/* v190: حد التنبيهات — الأساسية ٠ تنبيهات، Pro ٢٠٠، Pro+ ٢٠٠٠. الفحص من نفس حدود الخطة */
+window.__smcCanAlert = function () {
+  try {
+    var me = window.SMCPLAN;
+    /* الخطة لسه ماجتش: الزائر = أساسية (٠ تنبيهات)، المسجل بنسمح ونستنى plans.js */
+    var lim;
+    if (me && me.limits && typeof me.limits.alerts === 'number') lim = me.limits.alerts;
+    else if (window.__smcIsGuest && window.__smcIsGuest()) lim = 0;
+    else return true;
+    var n = (S.alerts || []).filter(function (a) { return !a.done; }).length;
+    if (lim <= 0) { toast('التنبيهات مش ضمن خطتك — ترقّي لـPro من «الخطة» في ملف التعريف'); return false; }
+    if (n >= lim) { toast('وصلت حد التنبيهات في خطتك (' + lim + ')'); return false; }
+    return true;
+  } catch (e) { return true; }
+};
 function magMode() {
   const v = S.magnet;
   if (v === true) return 'strong';
@@ -385,7 +400,18 @@ class Pane {
     } else {
       const n = this.data.length; const fix = () => { try { this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 120), to: n + 8 }); } catch (e) {} };
       fix();
-      const post = () => { try { this.refreshAll(); } catch (e) {} try { fix(); } catch (e) {} };
+      /* v190: الشموع بترسم الأول، وبعدين المؤشرات في دفعة وSMC في دفعة — الـmain thread مايتقفلش */
+      const idle = (f) => { if (typeof requestIdleCallback === 'function') requestIdleCallback(f, { timeout: 600 }); else setTimeout(f, 0); };
+      const post = () => {
+        try { this.refreshInd(); } catch (e) {}
+        idle(() => {
+          try { this.runSMC(); } catch (e) {}
+          try { this.head(false); } catch (e) {}
+          try { this.sig = null; this.updateHtf(); } catch (e) {}
+          try { this.guardAxis(this.chart.timeScale().getVisibleLogicalRange()); } catch (e) {}
+          try { fix(); } catch (e) {}
+        });
+      };
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(post, 0)); else post();
       setTimeout(fix, 250);
     }
@@ -509,7 +535,19 @@ class Pane {
     this.loadingOld = false;
   }
   refreshAll() { if (!this.alive) return; this.refreshInd(); this.runSMC(); this.head(false); this.sig = null; this.updateHtf(); try { this.guardAxis(this.chart.timeScale().getVisibleLogicalRange()); } catch (e) {} }
-  runSMC() { this.smc = SMC.computeSMC(this.data); }
+  runSMC() {
+    /* v190: خطة الأساسية = SMC على ٣ فريمات. لو اللوحة دي فريمها برّه أول ٣ فريمات مستخدمة، الشارت بيفضل شغال من غير طبقة SMC */
+    try {
+      var me = window.SMCPLAN, lim = (me && me.limits && typeof me.limits.smc_tfs === 'number') ? me.limits.smc_tfs : 99;
+      if (lim < 99 && lim > 0 && S.smc && S.smc.on) {
+        var tfs = [];
+        (S.panes || []).forEach(function (p) { if (p && p.tf && tfs.indexOf(p.tf) < 0) tfs.push(p.tf); });
+        if (tfs.indexOf(this.tf) >= lim) { this.smc = null; this.smcCapped = true; return; }
+      }
+    } catch (e) {}
+    this.smcCapped = false;
+    this.smc = SMC.computeSMC(this.data);
+  }
   startLive() {
     if (this.rp) return;
     if (this.sym.k === 'c') this.openWs(); else { this.poll = setInterval(() => this.pollStock(), 60000); }
@@ -1659,7 +1697,8 @@ Pane.prototype.chips = function () {
 /* alerts */
 function saveAlerts() { store.set('alerts', S.alerts); }
 function addAlert(sym, price, cur) {
-  if (!(price > 0)) return; const dir = price >= cur ? 'above' : 'below';
+  if (!(price > 0)) return;
+  if (window.__smcCanAlert && !window.__smcCanAlert()) return;   /* v190: حد الخطة */ const dir = price >= cur ? 'above' : 'below';
   S.alerts.push({ id: uid(), key: symKey(sym), name: sym.s, price, dir, done: false }); saveAlerts(); renderAlerts(); toast('تنبيه على ' + sym.s + ' عند ' + fmtP(price));
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
   pollWatch();
@@ -1708,7 +1747,15 @@ window.addEventListener('keydown', (e) => {
 });
 if (innerWidth <= 820) $('#side').classList.add('hide');
 buildTools(); buildTfs(); buildSide(); buildPanes();
-setInterval(pollWatch, 20000); setTimeout(pollWatch, 1500);
+/* v190: الاستطلاع بيتأجل لأول رسم + وقت خمول، وبيتوقف لما التاب مخفي — مايزاحمش أول شمعة */
+function __smcStartPoll() {
+  if (window.__smcPollOn) return; window.__smcPollOn = 1;
+  var idle = window.requestIdleCallback ? function (f) { requestIdleCallback(f, { timeout: 1500 }); } : function (f) { setTimeout(f, 300); };
+  idle(function () { if (!document.hidden) pollWatch(); });
+  setInterval(function () { if (!document.hidden) pollWatch(); }, 20000);
+}
+if (window.__smccReady) __smcStartPoll(); else window.addEventListener('smcc:chart-ready', __smcStartPoll, { once: true });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) pollWatch(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
 
 const HINTS = { ray: 'شعاع: اسحب من نقطة لنقطة والخط بيكمل للنهاية', arrow: 'سهم: اسحب من الذيل للرأس', vline: 'خط رأسي: اضغط على الشمعة', channel: 'قناة: اسحب الخط الأساسي، بعدين اسحب الدايرة التالتة لعرض القناة', fork: 'Pitchfork: ٣ نقرات — البداية، القاع/القمة الأول، والتاني (أو اسحب من البداية وبعدها اضغط التالتة)', fibext: 'فيبوناتشي امتداد: اسحب من البداية للنهاية', pos: 'صفقة: اسحب من سعر الدخول للهدف، الوقف بيتحط تلقائي ويتعدل بالدايرة', trend: 'خط ترند: اسحب بإصبعك من نقطة البداية للنهاية، أو اضغط نقطتين (بداية ثم نهاية)', hline: 'خط أفقي: اضغط على السعر اللي عايزه', rect: 'مستطيل: اسحب بين ركنين، أو اضغط ركنين', fib: 'فيبوناتشي: اسحب من القاع للقمة (أو العكس)، أو اضغط نقطتين', measure: 'قياس: اسحب بين نقطتين، أو اضغط نقطتين', text: 'نص: اضغط مكان النص ثم اكتبه', alert: 'تنبيه: اضغط على السعر اللي عايز تتنبه عنده' };

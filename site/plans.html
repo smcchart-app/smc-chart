@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/IBMPlexSansArabic-Regular.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/IBMPlexSansArabic-SemiBold.woff2">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>خطط SMC Chart — الأساسية مجانية بحدود، وPro اختياري</title>
 <meta name="description" content="خطط SMC Chart: الأساسية مجانية بحدود (١٠ رسومات، ٣ مؤشرات، SMC على ٣ فريمات)، وPro وPro+ اختيارية بمزايا أوسع.">
@@ -65,9 +67,9 @@
   <p>الأساسية مجانية بحدود واضحة، والخطط المدفوعة اختيارية بتفتح مساحة أكبر. نفس الأرقام اللي جوه التطبيق — من مصدر واحد.</p>
 </section>
 <section class="pl-grid" id="plGrid">
-  <div class="pl-card"><h3>الأساسية</h3><div class="pl-price">مجاني للأبد</div><ul class="pl-list"><li><b>١٠</b> رسومات</li><li><b>٣</b> مؤشرات مفعّلة مع بعض</li><li>استراتيجية SMC على <b>٣</b> فريمات</li><li>الشارت والمراقبة والماسح الأساسي</li></ul><div class="pl-cta"><a class="btn btn-primary" href="../">افتح الشارت مجانًا</a></div></div>
-  <div class="pl-card pro"><h3>Pro</h3><div class="pl-price">ترقية اختيارية</div><ul class="pl-list"><li><b>٢٠٠٠</b> رسمة</li><li><b>٦٤</b> مؤشر</li><li>SMC كامل + تنبيهات</li></ul><div class="pl-cta"><a class="btn" href="../?plans=1">اطلب ترقية من التطبيق</a></div></div>
-  <div class="pl-card"><h3>Pro+</h3><div class="pl-price">للاستخدام الكثيف</div><ul class="pl-list"><li><b>٢٠٠٠٠</b> رسمة</li><li>كل المزايا</li><li>حدود تنبيهات أعلى</li></ul><div class="pl-cta"><a class="btn" href="../?plans=1">اطلب ترقية من التطبيق</a></div></div>
+  <div class="pl-card"><h3>الأساسية</h3><div class="pl-price">مجاني للأبد</div><ul class="pl-list" data-plan="basic"><li><b>١٠</b> رسومات</li><li><b>٣</b> مؤشرات مفعّلة مع بعض</li><li>استراتيجية SMC على <b>٣</b> فريمات</li><li>الشارت والمراقبة والماسح الأساسي</li></ul><div class="pl-cta"><a class="btn btn-primary" href="../">افتح الشارت مجانًا</a></div></div>
+  <div class="pl-card pro"><h3>Pro</h3><div class="pl-price">ترقية اختيارية</div><ul class="pl-list" data-plan="pro"><li><b>٢٠٠٠</b> رسمة</li><li><b>٦٤</b> مؤشر</li><li>SMC كامل + تنبيهات</li></ul><div class="pl-cta"><a class="btn" href="../?plans=1">اطلب ترقية من التطبيق</a></div></div>
+  <div class="pl-card"><h3>Pro+</h3><div class="pl-price">للاستخدام الكثيف</div><ul class="pl-list" data-plan="proplus"><li><b>٢٠٠٠٠</b> رسمة</li><li>كل المزايا</li><li>حدود تنبيهات أعلى</li></ul><div class="pl-cta"><a class="btn" href="../?plans=1">اطلب ترقية من التطبيق</a></div></div>
 </section>
 <p class="pl-note">الحدود بتتنفذ من السيرفر مش من الواجهة: لو وصلت حد خطتك، التطبيق هيوقف الإضافة ويقولك ترقّي. عندك كود تفعيل؟ اكتبه في صفحة «الخطة» جوه التطبيق. المؤسسين: أول ٢٠ مستخدم بياخدوا Pro مجاني.</p>
 </main>
@@ -117,5 +119,17 @@
 <script src="site.js" defer></script>
 <script src="ver.js" defer></script>
 <script src="ios.js" defer></script>
+<script>/* v190: أرقام الخطط من plans.json — مصدر واحد للصفحة والتطبيق (مفيش أرقام مكتوبة بثابت) */
+(function(){
+  var AR=function(n){return String(n).replace(/[0-9]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[+d];});};
+  fetch('/plans.json',{cache:'no-cache'}).then(function(r){return r.json();}).then(function(j){
+    var P=(j&&j.plans)||{};
+    var set=function(k,html){var el=document.querySelector('[data-plan="'+k+'"]'); if(el&&html) el.innerHTML=html;};
+    if(P.basic) set('basic','<li><b>'+AR(P.basic.drawings)+'</b> رسومات</li><li><b>'+AR(P.basic.indicators)+'</b> مؤشرات مفعّلة مع بعض</li><li>استراتيجية SMC على <b>'+AR(P.basic.smc_tfs)+'</b> فريمات</li><li>'+(P.basic.alerts>0?('تنبيهات حتى '+AR(P.basic.alerts)):'الشارت والمراقبة والماسح الأساسي')+'</li>');
+    if(P.pro) set('pro','<li><b>'+AR(P.pro.drawings)+'</b> رسمة</li><li><b>'+AR(P.pro.indicators)+'</b> مؤشر</li><li>SMC كامل + تنبيهات حتى <b>'+AR(P.pro.alerts)+'</b></li>');
+    if(P.proplus) set('proplus','<li><b>'+AR(P.proplus.drawings)+'</b> رسمة</li><li>كل المزايا</li><li>تنبيهات حتى <b>'+AR(P.proplus.alerts)+'</b></li>');
+  }).catch(function(){});
+})();
+</script>
 </body>
 </html>

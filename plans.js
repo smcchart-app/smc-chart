@@ -166,13 +166,33 @@
           var sw = (isOwner && u.role === 'moderator') ? '<div class="pc-perms">' + [['users', 'المستخدمون'], ['requests', 'الطلبات'], ['codes', 'الأكواد'], ['audit', 'السجل']].map(function (k) {
             return '<button class="pc-pill' + (pm[k[0]] ? ' on' : '') + '" data-perm="' + k[0] + '" data-em="' + esc(u.email) + '">' + k[1] + '</button>';
           }).join('') + '</div>' : '';
-          return '<div class="pc-card" style="padding:10px"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><b style="font-size:12.5px;display:block;overflow:hidden;text-overflow:ellipsis">' + esc(u.email) + '</b><span class="pc-mut">' + (PLAN_NAME[u.plan] || u.plan || 'basic') + '</span></div>' + sel + '</div>' + sw + '</div>';
+          var until = u.plan_until ? (' · لحد ' + String(u.plan_until).slice(0, 10)) : '';
+          /* v190: منح يدوي بمدة — للمالك والأدمن */
+          var grant = (isAdmin || isOwner) ? ('<div class="pc-row2" style="margin-top:6px">'
+            + '<select class="pc-in" data-gplan="' + esc(u.email) + '" style="max-width:90px"><option value="pro">Pro</option><option value="proplus">Pro+</option><option value="basic">أساسية</option></select>'
+            + '<select class="pc-in" data-gdays="' + esc(u.email) + '" style="max-width:110px"><option value="0">دائم</option><option value="7">٧ أيام</option><option value="30">٣٠ يوم</option><option value="90">٩٠ يوم</option></select>'
+            + '<button class="pc-btn p" data-grant="' + esc(u.email) + '">منح</button></div>') : '';
+          return '<div class="pc-card" style="padding:10px"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><b style="font-size:12.5px;display:block;overflow:hidden;text-overflow:ellipsis">' + esc(u.email) + '</b><span class="pc-mut">' + (PLAN_NAME[u.plan] || u.plan || 'basic') + until + '</span></div>' + sel + '</div>' + sw + grant + '</div>';
         }).join('') || '<div class="pc-mut">مفيش نتائج</div>';
         L.querySelectorAll('[data-perm]').forEach(function (b) {
           b.onclick = function () {
             var cur = {}; L.querySelectorAll('[data-perm][data-em="' + b.dataset.em + '"]').forEach(function (x) { cur[x.dataset.perm] = x.classList.contains('on') ? 1 : 0; });
             cur[b.dataset.perm] = cur[b.dataset.perm] ? 0 : 1;
             api('/api/admin/perms', { method: 'POST', body: JSON.stringify({ email: b.dataset.em, perms: cur }) }).then(function (rr) { if (rr.ok) run(); else alert((rr.body && rr.body.message) || 'تعذر التغيير'); });
+          };
+        });
+        L.querySelectorAll('[data-grant]').forEach(function (b) {
+          b.onclick = function () {
+            var em = b.dataset.grant;
+            var pl = L.querySelector('[data-gplan="' + em + '"]').value;
+            var dy = Number(L.querySelector('[data-gdays="' + em + '"]').value || 0);
+            b.disabled = true;
+            api('/api/admin/grant', { method: 'POST', body: JSON.stringify({ email: em, plan: pl, days: dy }) }).then(function (rr) {
+              b.disabled = false;
+              if (!rr.ok) { alert((rr.body && rr.body.message) || 'تعذر المنح'); return; }
+              b.textContent = 'تم ✓';
+              setTimeout(function () { run(); }, 700);
+            });
           };
         });
         L.querySelectorAll('select[data-role]').forEach(function (s) {
